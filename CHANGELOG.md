@@ -5,6 +5,23 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.16.0] - 2026-11-30
+
+### 新增（采集面 `ApplicationLog`）
+
+- `catalog.toml` 的 `[[families]]` 增加 **`ApplicationLog`（应用日志）**，平台 `linux` + `macos`。
+  它描述“业务/自建应用自己的文本日志”，与 `MiscSystem`（系统杂项）量级 / 保留期 /
+  下游消费者都不同，所以单开一面。
+- **本面没有知识库单元**：采集目录由管理 API 按主机配置
+  （`/api/v1/admin/agents/{agent_id}/custom-log-sources`），网关物化成
+  **一个目录一个单元**（`application-log-<source_id>`，`FileGlob`，`target` 是目录，
+  `suffixes` 是可选后缀）。
+  ⚠ 数据面**尚未**为本面提供 WPL/OML：帧会落到 `raw_log` 的 `#[no_match]` 旁路，
+  那条 OML 不保留 `family`/`unit`；若接到网关 ingest 会因缺 `agent_id` 被拒。
+  上线前须同批补数据面规则/OML/sink（详见 `wist-gateway` 0.62 的 CHANGELOG）。
+- `catalog_version` 29 → 30（三份同步）；`template_version` `linux-data` 11 → 12
+  （组成未变，只为满足门禁的模板版本单调性）。
+
 ## [0.15.1-alpha] - 2026-11-28
 
 > 只改注释：数据面规则/OML 改名后，`catalog.toml` 里对它的两处引用跟着改。

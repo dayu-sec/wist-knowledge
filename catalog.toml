@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 29
+catalog_version = 30
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -158,6 +158,28 @@ name_zh = "系统杂项"
 name_en = "System misc"
 summary_zh = "系统杂项日志。"
 summary_en = "Miscellaneous system logs."
+
+# 自定义采集目录：**业务/自建应用**的文本日志（按目录 + 可选后缀采）。
+#
+# 为什么单开一面：这个面描述“数据是什么”（应用自己的日志），量级/保留期/下游消费者
+# 与 MiscSystem（系统杂项）都不同，混进去两边口径都不成立。
+#
+# **本面没有知识库单元**：采集目录是每台机器单独配的（管理 API
+# `/api/v1/admin/agents/{agent_id}/custom-log-sources`），不是策展出来的“某软件一定在这些路径”。
+# 网关按主机配置物化成**一个目录一个单元**（`application-log-<source_id>`，
+# `kind = FileGlob`，`target` 是目录，`suffixes` 是可选后缀）。
+#
+# ⚠ 数据面**尚未**为本面提供 WPL/OML：`LOGRAW` 帧会落到 `raw_log` 的 `#[no_match]` 旁路，
+# 那条 OML 只输出 `raw_msg`/`log_type`，**不保留 `family`/`unit`**；若接到网关
+# `/api/v1/ingest/agent-logs` 会因缺 `agent_id` 被拒。上线前须同批补数据面规则/OML/sink，
+# 或在应用侧明确接受“只落 raw_log”。
+[[families]]
+id = "ApplicationLog"
+platforms = ["linux", "macos"]
+name_zh = "应用日志"
+name_en = "Application logs"
+summary_zh = "业务/自建应用的文本日志（按主机指定的目录 + 可选文件名后缀采集）。"
+summary_en = "Application text logs from directories configured per host, optionally filtered by file name suffix."
 
 [[families]]
 id = "HostMetrics"

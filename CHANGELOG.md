@@ -5,6 +5,31 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.17.0] - 2026-12-08
+
+### 变更（模板合并成「每平台一份」）
+
+- `templates.toml`：**删掉 `linux-compute` / `linux-data` / `macos-daily` / `macos-dev`**，
+  只留两个模板：`linux-host`（Linux 全平台）与 `macos`（macOS 全平台）。
+  面能不能采，由**单元的事实门**（`match = path_exists:… | port:… | container:…`）回答，
+  不再靠人先给机器贴一个“用途”。
+- Linux 合并的理由：三个类别之间的真实差异只剩几个**目标驱动**的外部系统指标面
+  （PG / MySQL / Doris / Kafka）—— 没 target 的机器上它们只是“待就绪（等目标）”。
+- macOS 合并的理由：Daily / Dev 的差异也基本能用事实表达 —— dev 包的
+  `mac-db-service` / `mac-postgres-metrics` / `mac-mysql-metrics` / `mac-doris-metrics`
+  本来就带门（库数据目录 / 端口 / 容器名）；其余还是 draft（不展开）。
+  `mac-storage-health` 与 Linux 同姿态：**不设门**（缺 `smartctl` 只是 `MISSING_TOOL` 警告）。
+- `catalog_version` 30 → 31（四份同步）；`template_version` 最大值 12 → 14。
+- `purpose-rules.toml` **不动**（下次随“删除用途判定体系”一起下线）：两个平台都不再用它出建议。
+
+### 兼容
+
+- `requires.wist-gateway` → `>=0.73.0`：旧网关找不到 `LinuxData` / `LinuxCompute` / `MacDev`
+  的模板时会直接拒掉派活（“no work template”），新网关会回退到平台基线模板。
+  **先升网关，再升知识库**。
+- 已判定为旧类别的机器**不需要重新判定**：网关回退到平台模板，页面同样回退
+  （`templateForClass`）。
+
 ## [0.16.0] - 2026-11-30
 
 ### 新增（采集面 `ApplicationLog`）

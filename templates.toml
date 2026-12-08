@@ -2,7 +2,18 @@
 #
 # 模板 = **平台基线包 ⊕ 若干特性包**（组合，非继承）。模板只声明“选哪几块”，
 # 不列单元、不内联 spec —— 公共集随基线包走、内容随目录走，避免两处漂移。
-# 类别（machine_class）是**预设键**，不是继承的根；一台机器多属性时用「模板 + 单机提案」叠加包。
+#
+# **按平台一份**：模板是“这个平台可以派哪些面”的**全集**，
+# 具体派哪几个面由**单元的事实门**（`match`）逐个裁剪 —— 不靠人先给机器贴一个“用途”。
+#   · Linux：一份（`linux-host`）；
+#   · macOS：一份（`macos`）。
+#
+# macOS 为什么也不要人判：以前分 Daily / Dev，靠人给机器贴“开发机”。但那个差异基本上
+# 都能用事实表达：dev 包的单元本来就带门（库数据目录 / 端口 / 容器名），所以“装没装库”
+# 由事实回答。剩下两项的取舍：
+#   · `mac-dev-toolchain` / `PrivacyTcc` / `GatekeeperQuarantine` 等还是 draft（不展开）；
+#   · `StorageHealth` 与 Linux 一致，不设门（缺 smartctl 只是警告，不是失败）。
+# 即：合并后每台 Mac 都能采的面 = 主机普遍能力；开发机专有面靠**库的真实存在**展开。
 #
 # 以下字段**不写**（由装载/展开时派生并校验，写死只会漂移）：
 #   capability_scope   = 解析后单元能力的并集（collect_logs / collect_metrics）
@@ -15,71 +26,45 @@
 #   （其单元进 SelectionBasis.excluded_units，reason_code = collect_not_ready）。
 #   采集要素齐了就自动启用，**不用等解析规则** —— 即「部分可用 / 渐进启用」。
 #
-# 现状：5 个模板的策展状态都是 draft；即便如此，其中“采集已就绪的面”（如 HostMetrics、
-#   SoftwareChange、CrashPanic）也能单独授权发下去。
+# 现状：2 个模板（macOS 1 + Linux 1）的策展状态都是 draft；即便如此，其中“采集已就绪的面”
+#   （如 HostMetrics、SoftwareChange、CrashPanic）也能单独授权发下去。
 
+# macOS：基线包 + 开发包。开发包的单元自带事实门（库数据目录 / 端口 / 容器名），
+# 所以“这台机器要不要采本地库”由它的实际软件决定，而不是由人贴“开发机”。
 [[template]]
-template_id = "macos-daily"
+template_id = "macos"
 machine_class = "MacDaily"
 platform = "macos"
-pack_refs = ["macos-base"]
-catalog_version = 30
-template_version = 1
-status = "draft"
-curated_by = "platform-maintenance"
-curated_at = "2026-09-22T00:00:00Z"
-
-# 开发机 = 日常机基线 + 开发包（不再用 base_template_id；公共集由 macos-base 承担）。
-[[template]]
-template_id = "macos-dev"
-machine_class = "MacDev"
-platform = "macos"
 pack_refs = ["macos-base", "macos-dev"]
-catalog_version = 30
-template_version = 1
+catalog_version = 31
+# 14：合并 `macos-daily` / `macos-dev`（面集 = 原 MacDev 的等价全集）。
+template_version = 14
 status = "draft"
 curated_by = "platform-maintenance"
-curated_at = "2026-09-22T00:00:00Z"
+curated_at = "2026-12-08T00:00:00Z"
 
-[[template]]
-template_id = "linux-compute"
-machine_class = "LinuxCompute"
-platform = "linux"
-pack_refs = ["linux-base", "linux-workload", "linux-process-metrics", "linux-container-metrics", "linux-ids", "linux-flow"]
-catalog_version = 30
-# 5：`linux-flow` 翻 active（展开面集多了 NetworkFlow）
-template_version = 5
-status = "draft"
-curated_by = "platform-maintenance"
-curated_at = "2026-09-22T00:00:00Z"
-
-# 数据机 = 公共基线 + 作业包 + 数据包 + 消息队列包 + 运维杂项包（**引用**，不再抄 linux-compute 的清单）。
-[[template]]
-template_id = "linux-data"
-machine_class = "LinuxData"
-platform = "linux"
-pack_refs = ["linux-base", "linux-workload", "linux-datastore", "linux-messaging", "linux-process-metrics", "linux-container-metrics", "linux-ops-extra", "linux-ids", "linux-flow"]
-catalog_version = 30
-# 12：只抬 `catalog_version` 引用（新增 `ApplicationLog` 面，无单元、组成未变）；
-# 门禁按最大值比模板版本，抬这一份即可。
-template_version = 12
-status = "draft"
-curated_by = "platform-maintenance"
-curated_at = "2026-09-22T00:00:00Z"
-
-# 通用服务器 = **只有**公共基线，没有 compute/data 的专有面。它同时是 `linux-v1`
-# 无规则命中时的基线兜底类别（见 purpose-rules.toml）——普通 Linux（docker/nginx/… 这类）
-# 既不是计算机也不是数据机，给一面专有模板只会派下采不到的面。
+# ── Linux：**整个平台一份** ────────────────────────────────────────────
+#
+# 以前分 compute / data / host 三份，靠人先给机器贴一个「用途」。合并的理由：
+#   · 三个类别的真实差异只剩几个**目标驱动**的外部系统指标面（PG / MySQL / Doris / Kafka）——
+#     没有目标的机器上它们只是「待就绪（等目标）」，不产生探测、也不构成采集故障；
+#   · 其余面本来就各自带事实门（`path_exists:` / `port:` / `installed:`），
+#     模板层再分一次只是把同一个判断写两遍；
+#   · 「判错就永久黄」的代价已在 agentd 0.58.4+ 消失（本机没有 = 不适用，不进健康分母）。
+#
+# 所以：**Linux 不需要“用途判定”**。面能不能采，由这台机器的事实回答。
+# 外部系统指标（DB / MQ）的采集对象由网关的 target 清单决定 —— 没 target 就不探。
 [[template]]
 template_id = "linux-host"
 machine_class = "LinuxHost"
 platform = "linux"
-# `linux-process-metrics` 在**基线主机**上也挂：关键进程是「主机普遍能力」（与容器 stdout 同理），
-# 不绑在「这台机器算什么用途」上；没装那些服务的机器由单元的 `match` 自己挡掉。
-pack_refs = ["linux-base", "linux-process-metrics", "linux-container-metrics", "linux-ids", "linux-flow"]
-catalog_version = 30
-# 5：`linux-flow` 翻 active（展开面集多了 NetworkFlow）—— 当初先挂包就是为了这一刻。
-template_version = 5
+# 全平台包的并集：`linux-workload` 的单元自带 `installed:slurm|kubelet` 门，
+# `linux-datastore` / `linux-messaging` / `linux-ops-extra` 的面也各自有门（或靠 target）。
+pack_refs = ["linux-base", "linux-workload", "linux-datastore", "linux-messaging", "linux-process-metrics", "linux-container-metrics", "linux-ops-extra", "linux-ids", "linux-flow"]
+catalog_version = 31
+# 13：合并 `linux-compute` / `linux-data`（面集 = 原 LinuxData 的等价全集）。
+# 门禁按最大值比模板版本（上一版最大是 linux-data 的 12），抬这一份即可。
+template_version = 13
 status = "draft"
 curated_by = "platform-maintenance"
-curated_at = "2026-09-22T00:00:00Z"
+curated_at = "2026-12-08T00:00:00Z"

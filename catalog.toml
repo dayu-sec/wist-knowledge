@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 30
+catalog_version = 31
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -604,6 +604,12 @@ unit_id = "mac-storage-health"
 family = "StorageHealth"
 capability = "collect_logs"
 platform = "macos"
+# 与 `linux-storage-health` 同一姿态：**不设门**。缺 `smartctl` 不是失败，而是
+# `MISSING_TOOL` 警告（信息色，装上即恢复），`fsck*` 日志照常采。
+#
+# 为什么**不用** `installed:smartctl` 当门：包清单探针还没实现（agentd 侧
+# `packages: Vec::new()`，backlog B119），`installed:` 目前恒为“无法判定” ——
+# 拿它当门等于把这一面永久关掉。
 match = ""
 rule_ref = ""
 requires_privilege = "root"

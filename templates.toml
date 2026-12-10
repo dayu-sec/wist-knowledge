@@ -36,9 +36,10 @@ template_id = "macos"
 machine_class = "MacDaily"
 platform = "macos"
 pack_refs = ["macos-base", "macos-dev"]
-catalog_version = 31
-# 14：合并 `macos-daily` / `macos-dev`（面集 = 原 MacDev 的等价全集）。
-template_version = 14
+catalog_version = 32
+# 15：只抬 `catalog_version`（31 → 32），macOS 面集**未变**；抬它是因为内容版本门禁
+# 按「模板版本的最大值」判单调，catalog 32 必须有一份模板跨过 14（那一份是 linux-host）。
+template_version = 15
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-08T00:00:00Z"
@@ -61,10 +62,10 @@ platform = "linux"
 # 全平台包的并集：`linux-workload` 的单元自带 `installed:slurm|kubelet` 门，
 # `linux-datastore` / `linux-messaging` / `linux-ops-extra` 的面也各自有门（或靠 target）。
 pack_refs = ["linux-base", "linux-workload", "linux-datastore", "linux-messaging", "linux-process-metrics", "linux-container-metrics", "linux-ops-extra", "linux-ids", "linux-flow"]
-catalog_version = 31
-# 13：合并 `linux-compute` / `linux-data`（面集 = 原 LinuxData 的等价全集）。
-# 门禁按最大值比模板版本（上一版最大是 linux-data 的 12），抬这一份即可。
-template_version = 13
+catalog_version = 32
+# 14：`linux-flow` 包新增覆盖网单元（`InterfaceFlow:iface:wt0`，事实门 `/sys/class/net/wt0`）。
+# 不带门的旧单元与其余面不变。
+template_version = 14
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-08T00:00:00Z"

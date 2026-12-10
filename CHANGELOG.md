@@ -5,6 +5,43 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.18.0] - 2026-12-10
+
+**新增一个采集面：覆盖网接口的全流量（`linux-overlay-flow`，issue #61）。**
+
+NetBird routing peer 的 `wt0` 是 **L3 TUN**，覆盖网 / 内网地址又会被公网面整体过滤，
+所以它进不了 `HostFlow`。这一版给它一个独立单元：指定网卡上的全量记录。
+
+### 新增
+
+- `catalog.toml`：单元 **`linux-overlay-flow`**（`NetworkFlow`），来源
+  `kind = "InterfaceFlow"`、`target = "iface:wt0"`：
+  - 事实门 `match = "path_exists:/sys/class/net/wt0"` —— 没这张卡的主机**不展开**，
+    也不进健康分母；接口在 NetBird 停掉后消失时，采集状态是
+    `source_not_ready` + `subject="iface:wt0"`（不是静默零流量）；
+  - `min_agentd_version = "0.61.1"`：旧 agentd 在**预检**就判 `agent_too_old`，
+    比派下去再报 `unsupported` 好定位；
+  - 接口名在**平台内容**里（不在 agentd 代码里），换名字只改这份目录。
+
+### 变更
+
+- `packs.toml`：`linux-flow` 包加上这个单元。它与 `linux-host-flow` **可以同时授权**：
+  同一张网卡只 attach 一次，包按面入账，产出的两条记录靠正文
+  `record_schema`（`wist.host_flow/v1` / `wist.nic_flow/v1`）分流。
+- `catalog_version` 31 → 32（`catalog.toml` / `packs.toml` / `templates.toml` 四份同步 ——
+  网关要求三者的 `catalog_version` **完全相等**）。
+- `template_version`：`linux-host` 13 → 14（`linux-flow` 包多了一个单元）、`macos` 14 → 15
+  （只抬 catalog 针，面集未变）—— 内容版本门禁按「模板版本最大值」判单调，必须有模板跨过 14。
+
+### 兼容
+
+- `compat.json`：`requires.wist-gateway` 抬到 **>=0.75.2** —— 网关在**装载期**校验来源词表，
+  旧网关遇到 `InterfaceFlow` 会把整份目录判为装载失败（报 unknown source kind），
+  而不是静默丢那一条来源。升级顺序：**网关 → 知识库 → agentd**。
+- `supports.wist-agentd` 仍是 >=0.48.0：其余单元不受影响，只有这个单元需要 0.61.1。
+- 下游口径：覆盖网记录**不进** `system_network_internet_*`，走另一族
+  `system_network_interface_*`；两族不得相加（同一批字节在两族各计一次是设计如此）。
+
 ## [0.17.0] - 2026-12-08
 
 ### 变更（模板合并成「每平台一份」）

@@ -5,6 +5,32 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.18.1] - 2026-12-11
+
+**覆盖网全流量面：网卡改成「平台按主机指定」（`target = "platform"`）。**
+
+为什么改：0.18.0 把 `linux-overlay-flow` 的 target 写死成 `iface:wt0`、并用
+`path_exists:/sys/class/net/wt0` 做事实门。但网卡名是**每台主机的局部事实**
+（NetBird 的接口可能是 `wt0` / `wt1` / `enp1s0`），目录是全网一份 —— 写死一个名字，
+换台机器就静默采不到；用事实门钉住它还意味着「运维给别的卡配了也永远不展开」。
+
+### 变更
+
+- `linux-overlay-flow`（`NetworkFlow`）：
+  - `target` `iface:wt0` → **`platform`**（契约 `INTERFACE_FLOW_PLATFORM_TARGET`，0.17.6 起）；
+  - `match` `path_exists:/sys/class/net/wt0` → **空**：**配了才派**，不再用接口存在性当门。
+- `catalog_version` 32 → 33（`catalog.toml` / `packs.toml` / `templates.toml` 同步）；
+  `template_version`：`linux-host` 14 → 15、`macos` 15 → 16（后者只抬 catalog 针）。
+
+### 兼容与顺序
+
+- `compat.json`：`requires.wist-gateway` 抬到 **>=0.76.0** —— 只有 0.76 起的网关才会把
+  `platform` 落实成本机配置的网卡；旧网关会原样派下去（agentd 报 `unsupported`，可见但不采）。
+- 单元级 `min_agentd_version = "0.61.1"` 不变（更旧的 agentd 在预检就判 `agent_too_old`）。
+- 运维侧：Agent 详情 → 「网络流记录」卡片 → **指定网卡**（网关 0.76 + 前端 0.62.1 起）；
+  **没配 = 这个面不派**（页面显示「待配置」，不是失败）。
+- 下游口径不变：正文 `wist.nic_flow/v1`，指标 `system_network_interface_*`，两族不得相加。
+
 ## [0.18.0] - 2026-12-10
 
 **新增一个采集面：覆盖网接口的全流量（`linux-overlay-flow`，issue #61）。**

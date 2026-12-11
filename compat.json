@@ -1,8 +1,8 @@
 {
   "component": "wist-knowledge",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "requires": {
-    "wist-gateway": ">=0.75.2"
+    "wist-gateway": ">=0.76.0"
   },
   "supports": {
     "wist-agentd": ">=0.48.0"

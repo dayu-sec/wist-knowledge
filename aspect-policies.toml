@@ -15,7 +15,10 @@
 # 只改值不改版本，已拉过表的 agent 不会重读。
 #
 # 网关装载时校验（改坏会在启动时被拒，不会带病下发）：
-#   - policy_version ≥ 1；published_at 非空；7 个方向**各一条**（不许缺、不许重、不许未知）
+#   - policy_version ≥ 1；published_at 非空；8 个方向**各一条**（不许缺、不许重、不许未知）
+#   - ⚠️ 方向闭集来自 wist-contracts：`service` 需要网关升到 contracts ≥ 0.17.10，
+#        否则网关会以 "unknown aspect service" 拒绝整张表（启动即失败）。
+#        合并顺序：contracts → 网关 → 本表。
 #   - min ≥ 1 且 min ≤ default ≤ max
 #   - baseline = true 的方向必须 enabled_by_default = true（基线面回答「我是什么」，不可关）
 #   - platforms 非空且只含 macos / linux
@@ -31,8 +34,8 @@
 # 观测频率与「上报模式（范围 × 触发）」是**两个正交维度**：后者不进本表，见
 #   doc/design/center/discovery-reporting-modes.md
 
-policy_version = 1
-published_at = "2026-09-22T00:00:00Z"
+policy_version = 2
+published_at = "2026-12-12T00:00:00Z"
 
 # ── 慢变量：资源画像与网络拓扑（15 分钟级）────────────────────────────
 # 极慢信号：换内存、换网卡这些事一辈子遇不到几次。
@@ -73,6 +76,19 @@ yields = "进程名/可执行路径（用途推断主信号）"
 
 # 仅 linux：macOS 侧 discover_service_endpoints() 直接返回空集，声明成两端
 # 只会让网关把一份永远产出为空的工作授权下去。补齐 mac 实现后再加回。
+# Windows 服务清单：独立实体面（启动类型/账户/可执行路径）。
+# 为什么只在 windows：unix 的 systemd 单元已经挂在 process.service_unit 上，是另一种建模。
+# 为什么 900s：服务的启停是**人**的动作，分钟级波动没有观测意义；启动类型更是一年不变。
+[[policies]]
+aspect = "service"
+default_interval_seconds = 900
+min_interval_seconds = 300
+max_interval_seconds = 3600
+baseline = false
+enabled_by_default = true
+platforms = ["windows"]
+yields = "服务名/显示名/运行状态/启动类型/可执行路径/服务账户"
+
 [[policies]]
 aspect = "endpoint"
 default_interval_seconds = 300

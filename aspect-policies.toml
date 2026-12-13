@@ -34,7 +34,7 @@
 # 观测频率与「上报模式（范围 × 触发）」是**两个正交维度**：后者不进本表，见
 #   doc/design/center/discovery-reporting-modes.md
 
-policy_version = 3
+policy_version = 4
 published_at = "2026-12-12T00:00:00Z"
 
 # ── 慢变量：资源画像与网络拓扑（15 分钟级）────────────────────────────
@@ -143,7 +143,7 @@ min_interval_seconds = 60
 max_interval_seconds = 1800
 baseline = false
 enabled_by_default = false
-platforms = ["macos", "linux"]
+platforms = ["linux"]
 yields = "容器清单（运行时/镜像/命名空间）"
 
 # 默认关，且 agentd 侧目前是 NotImplemented（探针未接入运行时）。
@@ -154,7 +154,7 @@ min_interval_seconds = 60
 max_interval_seconds = 1800
 baseline = false
 enabled_by_default = false
-platforms = ["macos", "linux"]
+platforms = ["linux"]
 yields = "K8s 节点/工作负载标识"
 
 # ── 低频且昂贵：包清单（30 分钟级）──────────────────────────────────

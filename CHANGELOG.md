@@ -5,6 +5,44 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.19.0] - 2026-12-13
+
+**Windows Server 有可派的内容了：事件日志三个通道 + windows 基线包 / 模板 / 用途册。**
+
+此前 catalog / packs / templates 里 windows 单元为 0：Windows 主机接进来后「数据上报了，
+但一个采集面都不开」。这一版补上 v1 的全部内容。
+
+### 新增（Windows Server v1）
+
+- 三个事件日志单元，来源是**进程内 EvtApi**（不 spawn 外部命令，也不依赖客户机上装了什么）：
+  - `windows-evtlog-system`（`KernelSystem`，`win-evtx-system`）
+  - `windows-evtlog-application`（`ApplicationLog`，`win-evtx-application`）
+  - `windows-evtlog-security`（`LoginSession`，`win-evtx-channel:Security`）
+
+  都**不带 `path_exists` 门**：事件日志不是文件，通道能不能读由 agentd 如实报
+  `channel_missing` / `channel_disabled`；「没配审计策略」与「通道没有事件」是两件事。
+- `windows-base` 基线包（`Baseline`，三个单元）+ `windows-server` 常驻模板
+  （机器类别 `WindowsServer`，`status = draft`：alpha 可装，stable 通道会被打包脚本拦下）。
+- `windows-v1` 用途册：**只有 `baseline_class`、没有规则** —— v1 只有一个机器类别，
+  「推断」与「基线」结论相同，多写规则只会制造虚假区分度。
+
+### 变更
+
+- 面归属：`KernelSystem` / `ApplicationLog` 的 `platforms` 加 `windows`。
+- `aspect-policies.toml`：`host` / `network` / `process` / `endpoint` 加 `windows`；
+  `service` 仅 `windows`（unix 的 systemd 单元挂在 `process.service_unit` 上，是另一种建模）；
+  `container` / `k8s` / `package` **不进** Windows v1。
+- 内容版本：`catalog_version` 33 → 34（`catalog.toml` / `packs.toml` / `templates.toml` 同步）、
+  `policy_version` 2 → 3、`purpose_version` 5 → 6、模板最大版本 16 → 17。
+
+### 兼容与顺序
+
+- `compat.json`：`requires.wist-gateway` 抬到 **>=0.77.0** —— 网关在装载期校验平台闭集，
+  0.76.x 遇到 `platform = "windows"` 会以 `unknown platform windows` 拒载**整份**目录，
+  而不是丢掉 windows 那几条。升级顺序：**网关 → 知识库 → agentd**（网关 0.77.0 已发布）。
+- `supports.wist-agentd` 仍是 >=0.48.0：其余单元不受影响；Windows 主机需要
+  agentd ≥ 0.62.0（Windows v1 首次发布在 0.62.0）。
+
 ## [0.18.1] - 2026-12-11
 
 **覆盖网全流量面：网卡改成「平台按主机指定」（`target = "platform"`）。**

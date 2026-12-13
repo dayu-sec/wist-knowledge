@@ -91,6 +91,40 @@ yields = "服务名/显示名/运行状态/启动类型/可执行路径/服务�
 
 # macOS 侧 discover_service_endpoints() 直接返回空集，声明它只会让网关把一份永远产出
 # 为空的工作授权下去。补齐 mac 实现后再加回；windows 侧已实现（GetExtendedTcpTable）。
+# 办公终端三面（contracts 0.18）：会话 / 自启动 / 外设。
+# 会话：谁在用这台机器。300s —— 登录/注销是人的动作，分钟级足够。
+[[policies]]
+aspect = "session"
+default_interval_seconds = 300
+min_interval_seconds = 60
+max_interval_seconds = 1800
+baseline = false
+enabled_by_default = true
+platforms = ["windows", "macos"]
+yields = "会话 id/登录用户(SID 或 DOMAIN\\user)/状态/窗口站/RDP 来源"
+
+# 自启动：为什么它开机就会自己跑。900s —— 装软件或植入才会变。
+[[policies]]
+aspect = "autostart"
+default_interval_seconds = 900
+min_interval_seconds = 300
+max_interval_seconds = 3600
+baseline = false
+enabled_by_default = true
+platforms = ["windows", "macos"]
+yields = "自启动项(注册表 Run/计划任务/服务/LaunchAgents)/命令/账户/来源"
+
+# 外设：数据是怎么出去的。900s —— 插拔是低频事件，但值得尽快看见。
+[[policies]]
+aspect = "device"
+default_interval_seconds = 900
+min_interval_seconds = 300
+max_interval_seconds = 3600
+baseline = false
+enabled_by_default = true
+platforms = ["windows", "macos"]
+yields = "设备类型/序列号/首次与最近出现时间"
+
 [[policies]]
 aspect = "endpoint"
 default_interval_seconds = 300

@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 33
+catalog_version = 34
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -175,7 +175,8 @@ summary_en = "Miscellaneous system logs."
 # 或在应用侧明确接受“只落 raw_log”。
 [[families]]
 id = "ApplicationLog"
-platforms = ["linux", "macos"]
+# windows：事件日志的 Application 通道也落在本面（日志源是 EvtApi，不是文件）。
+platforms = ["linux", "macos", "windows"]
 name_zh = "应用日志"
 name_en = "Application logs"
 summary_zh = "业务/自建应用的文本日志（按主机指定的目录 + 可选文件名后缀采集）。"
@@ -256,7 +257,8 @@ summary_en = "Developer toolchain such as Homebrew, Xcode, containers, package m
 
 [[families]]
 id = "KernelSystem"
-platforms = ["linux"]
+# windows：事件日志的 System 通道（EvtApi）也落在本面。
+platforms = ["linux", "windows"]
 name_zh = "内核与系统日志"
 name_en = "Kernel & system logs"
 summary_zh = "内核与系统日志，含 OOM killer。"
@@ -1429,3 +1431,57 @@ target = "15s"
 [[units.sources]]
 kind = "ContainerMetrics"
 target = "auto"
+
+# ── Windows Server v1：事件日志（EvtApi 进程内导出器）──────────────────────
+#
+# 三个通道就是 v1 的全部日志来源：v1 **不做**日志目录自发现，文件日志只走显式配置。
+# 导出器 id 由契约 `EXPORTER_IDS` 收口，agentd 侧是进程内 EvtApi（不 spawn 外部命令，
+# 也不依赖客户机上装了什么），所以 `target` 只有一个 id / `id:通道名`。
+#
+# 为什么不带 `path_exists` 门：事件日志不是文件（`.evtx` 被系统持有句柄，路径在不在
+# 与“这个通道能不能读”不是一回事）；通道缺失 / 被禁用由 agentd 如实报
+# `channel_missing` / `channel_disabled`，在目录里预判只会把“读不了”说成“不适用”。
+[[units]]
+unit_id = "windows-evtlog-system"
+family = "KernelSystem"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-system"
+
+[[units]]
+unit_id = "windows-evtlog-application"
+family = "ApplicationLog"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-application"
+
+# Security 通道走**附加通道**导出器（`win-evtx-channel:<通道名>`）：与两条固定通道
+# 分开 id，是因为“读 Security”需要的权限与审计策略前提完全不同（见 aspect `service`
+# 与审计体检）；混进固定 id 会让“通道被管理员关了”和“没配审计”在状态上分不开。
+[[units]]
+unit_id = "windows-evtlog-security"
+family = "LoginSession"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Security"

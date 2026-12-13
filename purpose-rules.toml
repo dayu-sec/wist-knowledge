@@ -1,6 +1,7 @@
 # 用途推断规则表 —— 策展数据（对应模型 Control.Agent.Purpose.PurposeRuleSet）
 #
-# 按平台分册：macOS 一册、Linux 一册（两个平台的判据完全不同；一台机器只用自己平台那册）。
+# 按平台分册：macOS 一册、Linux 一册、Windows 一册（三个平台的判据完全不同；一台机器只用自己平台那册）。
+# Windows 一册目前**只有基线类别**、没有规则，理由见文件尾。
 # 规则表是“策展知识”，与采集目录同类：改规则 = 改“怎么判用途”，要走审定；不放进 agentd。
 #
 # 匹配语义（网关侧实现）：
@@ -24,7 +25,7 @@
 # 改内容必须 bump `purpose_version`：它是**归因锚** —— 建议里记的 `rule_set_id` 只说
 # “哪一册”，不说“哪一版”；只改值不改版本，就再也说不清“这条建议是哪版规则算的”
 # （网关侧见 docs/design/knowledge-content-management.md §8.2）。
-purpose_version = 5
+purpose_version = 6
 
 [[rule_set]]
 rule_set_id = "macos-v1"
@@ -367,3 +368,19 @@ kind = "listen_port"
 pattern = "6379"
 machine_class = "LinuxData"
 weight = 15
+
+# ── Windows：v1 只给基线类别，不做用途推断 ──────────────────────────────
+#
+# 规则表**故意留空**：v1 只有 `WindowsServer` 一个机器类别（见网关 `MACHINE_CLASSES`），
+# 此时“推断命中”和“落回基线”给出的是同一个结论，多写规则只会在 confidence 上制造
+# 虚假的区分度。等 Windows 侧有稳定的角色证据（AD DS / DNS / 文件服务 / Exchange）
+# 再加类别与规则 —— 那是要改模型、走审定的动作，不该混在 v1 里。
+#
+# `min_support = 1` 在本册等于“不启用”（无规则可支持）；保留字段是因为校验要求 >= 1。
+[[rule_set]]
+rule_set_id = "windows-v1"
+platform = "windows"
+baseline_class = "WindowsServer"
+weak_score = 20
+min_support = 1
+published_at = "2026-12-13T00:00:00Z"

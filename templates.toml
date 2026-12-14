@@ -36,7 +36,7 @@ template_id = "macos"
 machine_class = "MacDaily"
 platform = "macos"
 pack_refs = ["macos-base", "macos-dev"]
-catalog_version = 34
+catalog_version = 35
 # 17：catalog 33 → 34（新增 Windows 平台基线），macOS 面集**未变**；抬它是因为
 # 内容版本门禁按「模板版本的最大值」判单调。
 template_version = 17
@@ -62,7 +62,7 @@ platform = "linux"
 # 全平台包的并集：`linux-workload` 的单元自带 `installed:slurm|kubelet` 门，
 # `linux-datastore` / `linux-messaging` / `linux-ops-extra` 的面也各自有门（或靠 target）。
 pack_refs = ["linux-base", "linux-workload", "linux-datastore", "linux-messaging", "linux-process-metrics", "linux-container-metrics", "linux-ops-extra", "linux-ids", "linux-flow"]
-catalog_version = 34
+catalog_version = 35
 # 15：`linux-flow` 包的覆盖网单元改成 `InterfaceFlow:platform`（网卡由**平台按主机**指定，
 # 去掉 `path_exists` 门 —— 配了才派）。其余单元不变。
 template_version = 15
@@ -79,7 +79,7 @@ template_id = "windows-server"
 machine_class = "WindowsServer"
 platform = "windows"
 pack_refs = ["windows-base"]
-catalog_version = 34
+catalog_version = 35
 template_version = 1
 status = "draft"
 curated_by = "platform-maintenance"

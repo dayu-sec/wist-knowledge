@@ -5,6 +5,46 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.20.0] - 2026-12-17
+
+**新增内网关注采集面 `linux-internal-flow`（issue #68），并同步 v2 流记录说明。**
+
+### 新增
+
+- `catalog.toml`：单元 **`linux-internal-flow`**（`NetworkFlow`），来源
+  `kind = "InternalFlow"`，target 为策展默认规则
+  `rule:internal-watch|cidr:10.0.0.0/8|cidr:172.16.0.0/12|cidr:192.168.0.0/16|cidr:fc00::/7|port:22|port:135|port:445|port:3306|port:3389|port:5432|port:5985|port:5986|port:6379`：
+  - 正文 `record_schema = "wist.internal_flow/v1"`（会话级：五元组、首末时间、字节/包数、
+    `rule_id`、连接来源/发起方）；仍走 `agent_uplink_flow` 的 `FLOW:` 帧；
+  - `min_agentd_version = "0.67.0"`：旧 agentd 在预检就报 `agent_too_old`；
+  - 规则当前是**目录级全网一份**（RFC1918 + IPv6 ULA + 常见横向移动端口）；按主机下发不同规则
+    属于后续平台配置面。
+- `packs.toml`：`linux-flow` 包加上 `linux-internal-flow`。不默认打开：仍需授权
+  `NetworkFlow` 面；已授权的工作锁在旧 `catalog_version`，**重新授权**才会带上该单元。
+- 公网/覆盖网单元的注释补充 `wist.host_flow/v2` / `wist.nic_flow/v2`（`record_version`
+  灰度开关，目录不区分版本，正文原样入证据服务）。
+
+### 变更
+
+- 内容版本：`catalog_version` 34 → 36（合并远端 Sysmon 变更后从 35 再抬一格；`catalog.toml` /
+  `packs.toml` / `templates.toml` 同步）；`template_version`：`linux-host` 15 → 16、
+  `macos` 17 → 18（后者只抬 catalog 针）。
+- 当前 alpha 分支自 0.19.0 起的其它内容改动一并纳入本版：
+  - Windows 基线包补 `windows-evtlog-sysmon`（`PrivilegeExecution`，Sysmon 通道
+    `Microsoft-Windows-Sysmon/Operational`）；
+  - `aspect-policies.toml` 新增办公终端三面 `session` / `autostart` / `device`（windows + macos），
+    `container` / `k8s` 只对 linux 下发（`policy_version` 4）。
+
+### 兼容与顺序
+
+- `compat.json`：`version` 0.20.0，`requires.wist-gateway` 抬到 **>=0.82.0** —— 只有带
+  `wist-contracts 0.18.2` 的网关才认 `InternalFlow` 来源（旧网关会把整份目录报 `unknown
+  source kind` 拒载）。网关需先发版。
+- 升级顺序：**网关（认 `InternalFlow`）→ 证据服务（接受 `wist.internal_flow/v1`）→ 知识库 →
+  agentd 0.67.0**。旧证据服务收到 `wist.internal_flow/v1` 会整批 400，故不要在证据升级前
+  授权这个面。
+- `supports.wist-agentd` 仍为 >=0.48.0：其余单元不受影响，只有 `linux-internal-flow` 需要 0.67.0。
+
 ## [0.19.0] - 2026-12-13
 
 **Windows Server 有可派的内容了：事件日志三个通道 + windows 基线包 / 模板 / 用途册。**

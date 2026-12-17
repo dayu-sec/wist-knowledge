@@ -5,6 +5,29 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.21.0] - 2026-12-17
+
+**内网关注采集面统一改名 `WatchFlow`（issue #68）。**
+
+### 变更
+
+- `catalog.toml`：单元 **`linux-internal-flow` → `linux-watch-flow`**，来源
+  `kind = "InternalFlow"` → **`WatchFlow`**；规则默认 target 的 rule id 改为
+  `watch-flow`（语法不变）；`min_agentd_version` 抬到 **0.68.0**（旧 agentd 不认
+  `WatchFlow`，预检报 `agent_too_old`）。记录正文 `wist.internal_flow/v1` 不变。
+- `packs.toml`：`linux-flow` 的 unit_refs 同步改名。
+- 内容版本：`catalog_version` 36 → **37**；`template_version` 最大值 18 → **19**
+  （`macos` 18→19、`linux-host` 16→17）。
+- `compat.json`：`requires.wist-gateway` 抬到 **>=0.83.0**（只有带 `wist-contracts`
+  0.19 的网关才认 `WatchFlow` 来源）；`supports.wist-agentd` 仍为 `>=0.48.0`
+  （只有 `linux-watch-flow` 单元需要 0.68.0）。
+
+### 兼容与顺序
+
+- 升级顺序：**网关 0.83.0 → 知识库 0.21.0 → agentd 0.68.0**。
+- 已授权旧 `linux-internal-flow` 的工作锁在旧 `catalog_version`，需重新授权
+  `NetworkFlow` 面才会带上 `linux-watch-flow`（旧授权不会自动改名）。
+
 ## [0.20.0] - 2026-12-17
 
 **新增内网关注采集面 `linux-internal-flow`（issue #68），并同步 v2 流记录说明。**

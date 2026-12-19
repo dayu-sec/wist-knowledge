@@ -36,7 +36,7 @@ DRY_RUN=0
 ALLOW_DRAFT=0
 
 # 包内容 = 六份策展数据（**白名单**，不是 `*`：目录里以后多出别的东西不该被顺手打进制品）。
-KNOWLEDGE_FILES=(catalog.toml packs.toml templates.toml purpose-rules.toml aspect-policies.toml exporters.toml)
+KNOWLEDGE_FILES=(catalog.toml packs.toml templates.toml purpose-rules.toml aspect-policies.toml sensitivity-policy.toml service-faces.toml exporters.toml)
 
 while [[ $# -gt 0 ]]; do
   case "$1" in

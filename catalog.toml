@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 37
+catalog_version = 39
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -102,9 +102,20 @@ published_at = "2026-11-08T00:00:00Z"
 #   3. `platforms` 决定面与平台的对应；留空 = 全平台。
 #   4. `name_*` / `summary_*` 是**展示文案**（可自由改，不发版），`id` 不翻译。
 #   5. 与模型 `families.mju` 的一致性由 CI 校验。
+#   6. 类别级正交轴（D2/D4/D9，2026-12-19）：
+#      content_kind  ∈ Logs | Metrics | FlowRecords
+#      scope         ∈ host | container | service_instance
+#      impact_scope  ∈ shared | organization | individual
+#      exploitability ∈ unusable | high_cost | low_cost
+#      单元可声明更严的两维值（不得比面更宽），并带 origin ∈ curated | host_config（D8）。
 
 [[families]]
 id = "LoginSession"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "individual"
+exploitability = "low_cost"
+semantics_version = 1
 name_zh = "登录会话"
 name_en = "Login sessions"
 summary_zh = "登录、退出与会话，含认证事件。"
@@ -112,6 +123,11 @@ summary_en = "Logins, logouts, and sessions, including authentication events."
 
 [[families]]
 id = "PrivilegeExecution"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "individual"
+exploitability = "low_cost"
+semantics_version = 1
 name_zh = "提权执行"
 name_en = "Privilege execution"
 summary_zh = "提权与命令执行。"
@@ -119,6 +135,11 @@ summary_en = "Privilege escalation and command execution."
 
 [[families]]
 id = "SoftwareChange"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 name_zh = "软件变更"
 name_en = "Software changes"
 summary_zh = "系统与软件变更。"
@@ -126,6 +147,11 @@ summary_en = "System and software changes."
 
 [[families]]
 id = "ServiceLifecycle"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 name_zh = "服务生命周期"
 name_en = "Service lifecycle"
 summary_zh = "服务生命周期（launchd / systemd）。"
@@ -133,6 +159,11 @@ summary_en = "Service lifecycle events (launchd / systemd)."
 
 [[families]]
 id = "CrashPanic"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 name_zh = "崩溃与 Panic"
 name_en = "Crashes & panics"
 summary_zh = "应用崩溃与内核 panic。"
@@ -140,6 +171,11 @@ summary_en = "Application crashes and kernel panics."
 
 [[families]]
 id = "NetworkFirewall"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 name_zh = "网络与防火墙"
 name_en = "Network & firewall"
 summary_zh = "网络、防火墙与 Wi-Fi。"
@@ -147,6 +183,11 @@ summary_en = "Network, firewall, and Wi-Fi events."
 
 [[families]]
 id = "RebootPower"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 name_zh = "关机与重启"
 name_en = "Shutdown & reboot"
 summary_zh = "关机、重启与电源事件。"
@@ -154,6 +195,11 @@ summary_en = "Shutdown, reboot, and power events."
 
 [[families]]
 id = "MiscSystem"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 name_zh = "系统杂项"
 name_en = "System misc"
 summary_zh = "系统杂项日志。"
@@ -164,17 +210,26 @@ summary_en = "Miscellaneous system logs."
 # 为什么单开一面：这个面描述“数据是什么”（应用自己的日志），量级/保留期/下游消费者
 # 与 MiscSystem（系统杂项）都不同，混进去两边口径都不成立。
 #
-# **本面没有知识库单元**：采集目录是每台机器单独配的（管理 API
-# `/api/v1/admin/agents/{agent_id}/custom-log-sources`），不是策展出来的“某软件一定在这些路径”。
-# 网关按主机配置物化成**一个目录一个单元**（`application-log-<source_id>`，
-# `kind = FileGlob`，`target` 是目录，`suffixes` 是可选后缀）。
+# **单元有两种 origin（D8）**：
+#   - curated：Windows 事件日志的 Application 通道（`windows-evtlog-application`，EvtApi）；
+#   - host_config：采集目录是每台机器单独配的（管理 API
+#     `/api/v1/admin/agents/{agent_id}/custom-log-sources`），网关按主机配置物化成
+#     **一个目录一个单元**（`application-log-<source_id>`，`kind = FileGlob`，`target` 是目录，
+#     `suffixes` 是可选后缀）。同平台两类并存时合并选中；配置 ≠ 授权。
 #
-# ⚠ 数据面**尚未**为本面提供 WPL/OML：`LOGRAW` 帧会落到 `raw_log` 的 `#[no_match]` 旁路，
-# 那条 OML 只输出 `raw_msg`/`log_type`，**不保留 `family`/`unit`**；若接到网关
-# `/api/v1/ingest/agent-logs` 会因缺 `agent_id` 被拒。上线前须同批补数据面规则/OML/sink，
-# 或在应用侧明确接受“只落 raw_log”。
+# 数据面：`ApplicationLog` 有专属 `application_log` WPL/OML 与 `log_application` sink 分组
+# （按信封 `family = ApplicationLog` 守卫、留住 `family`/`unit`/`agent`，正文整段进 `raw`）。
+# 没命中时才会落 `raw_log` 兜底；见 `wist-gateway-stack` 的 `application_log` 规则与
+# `dev/tests/application-log.test.sh`。
 [[families]]
 id = "ApplicationLog"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
+# 同时支持 curated（Windows EvtApi 单元）与 host_config（每主机自定义目录物化单元）。
+origins = ["curated", "host_config"]
 # windows：事件日志的 Application 通道也落在本面（日志源是 EvtApi，不是文件）。
 platforms = ["linux", "macos", "windows"]
 name_zh = "应用日志"
@@ -184,6 +239,11 @@ summary_en = "Application text logs from directories configured per host, option
 
 [[families]]
 id = "HostMetrics"
+content_kind = "Metrics"
+scope = "host"
+impact_scope = "organization"
+exploitability = "unusable"
+semantics_version = 1
 name_zh = "主机指标"
 name_en = "Host metrics"
 summary_zh = "主机负载、内存、磁盘与开机时长等指标。"
@@ -193,6 +253,11 @@ summary_en = "Host metrics such as load, memory, disk, and uptime."
 # 平台先只开 linux：自探读 `/proc/<pid>`，macOS 没有。
 [[families]]
 id = "DatabaseMetrics"
+content_kind = "Metrics"
+scope = "service_instance"
+impact_scope = "organization"
+exploitability = "unusable"
+semantics_version = 1
 platforms = ["linux", "macos"]
 name_zh = "数据库指标"
 name_en = "Database metrics"
@@ -201,6 +266,11 @@ summary_en = "Database runtime metrics (connections, transactions, IO, replicati
 
 [[families]]
 id = "MessageQueueMetrics"
+content_kind = "Metrics"
+scope = "service_instance"
+impact_scope = "organization"
+exploitability = "unusable"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "消息队列指标"
 name_en = "Message queue metrics"
@@ -212,6 +282,11 @@ summary_en = "Distributed message queue metrics (broker topology and capacity, c
 # 而关键进程的数量是服务个数。选哪些进程由 agentd 本机判定（`KeyProcessMetrics` 来源）。
 [[families]]
 id = "ProcessMetrics"
+content_kind = "Metrics"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "关键进程指标"
 name_en = "Key process metrics"
@@ -225,6 +300,11 @@ summary_en = "Runtime metrics of key processes selected by curated signatures (o
 # 采哪些容器是本机发现的事实（`ContainerMetrics` 来源的 `target` 只认 `auto`）。
 [[families]]
 id = "ContainerMetrics"
+content_kind = "Metrics"
+scope = "container"
+impact_scope = "organization"
+exploitability = "unusable"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "容器指标"
 name_en = "Container metrics"
@@ -233,6 +313,11 @@ summary_en = "Per-container runtime metrics (memory, CPU, state); targets come f
 
 [[families]]
 id = "PrivacyTcc"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "individual"
+exploitability = "low_cost"
+semantics_version = 1
 platforms = ["macos"]
 name_zh = "隐私与钥匙串"
 name_en = "Privacy & Keychain"
@@ -241,6 +326,11 @@ summary_en = "Privacy permissions (TCC) and Keychain."
 
 [[families]]
 id = "GatekeeperQuarantine"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "individual"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["macos"]
 name_zh = "隔离来源"
 name_en = "Quarantine origins"
@@ -249,6 +339,11 @@ summary_en = "Gatekeeper quarantine origins."
 
 [[families]]
 id = "DevToolchain"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "individual"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["macos"]
 name_zh = "开发工具链"
 name_en = "Developer toolchain"
@@ -257,6 +352,11 @@ summary_en = "Developer toolchain such as Homebrew, Xcode, containers, package m
 
 [[families]]
 id = "KernelSystem"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 # windows：事件日志的 System 通道（EvtApi）也落在本面。
 platforms = ["linux", "windows"]
 name_zh = "内核与系统日志"
@@ -266,6 +366,11 @@ summary_en = "Kernel and system logs, including the OOM killer."
 
 [[families]]
 id = "DatabaseService"
+content_kind = "Logs"
+scope = "service_instance"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 # macOS：开发机上的本地库（Homebrew 的 PG / MySQL / Redis / MongoDB）已经有采集单元，
 # 它们在 `macos-dev` 包里（只给 MacDev，不污染 MacDaily 个人机）。
 platforms = ["linux", "macos"]
@@ -276,6 +381,11 @@ summary_en = "Database service logs."
 
 [[families]]
 id = "StorageHealth"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 # macOS：`smartctl`（Homebrew 的 smartmontools）+ `/var/log/fsck_apfs*`，同样只在 `macos-dev` 包里。
 platforms = ["linux", "macos"]
 name_zh = "存储健康"
@@ -285,6 +395,11 @@ summary_en = "Storage and filesystem health (fsck / RAID / SMART / capacity)."
 
 [[families]]
 id = "ContainerWorkload"
+content_kind = "Logs"
+scope = "container"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "容器日志"
 name_en = "Container logs"
@@ -293,6 +408,11 @@ summary_en = "Container stdout (business / gateway / k8s_pod); one stream, class
 
 [[families]]
 id = "ComputeWorkload"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "作业与加速卡"
 name_en = "Jobs & accelerators"
@@ -301,6 +421,11 @@ summary_en = "Job schedulers (slurm) and accelerators (GPU Xid)."
 
 [[families]]
 id = "BackupJob"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "备份作业"
 name_en = "Backup jobs"
@@ -309,6 +434,11 @@ summary_en = "Backups and batch jobs."
 
 [[families]]
 id = "NetworkService"
+content_kind = "Logs"
+scope = "service_instance"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "网络服务"
 name_en = "Network services"
@@ -322,6 +452,11 @@ summary_en = "Network services (NFS / SMB / firewall rules)."
 # 面描述的是“数据是什么”（看见了什么网络事件），不是“从哪拿”。
 [[families]]
 id = "TrafficInspection"
+content_kind = "Logs"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "流量检测"
 name_en = "Traffic inspection"
@@ -336,17 +471,40 @@ summary_en = "Intrusion-detection events from mirrored traffic (Suricata eve.jso
 # 详见 `wist-agentd/docs/design/host-ebpf-flow-collection.md`。
 [[families]]
 id = "NetworkFlow"
+content_kind = "FlowRecords"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
 platforms = ["linux"]
 name_zh = "网络流记录"
 name_en = "Network flows"
 summary_zh = "主机对外网卡的 TCP/UDP/ICMP 通信记录（五元组窗口聚合）。"
 summary_en = "Host-observed TCP/UDP/ICMP communication records (windowed 5-tuple aggregates)."
 
+# 内网关注（D7）：常驻 `WatchFlow` 规则命中的**会话级**记录（`wist.internal_flow/v1`）。
+# 与 NetworkFlow 共用同一套 WatchFlow 执行内核（规则解析 / BPF / 会话聚合 / `FLOW:`），
+# 但控制形态分开：本面是常驻 `rule_watch`（按主机显式授权，独立 Feature 包，不进基线）；
+# 限时观测仍走 `command_kind=watch_flow`（强制 TTL + `watch_flow_report`）。
+[[families]]
+id = "InternalFlow"
+content_kind = "FlowRecords"
+scope = "host"
+impact_scope = "organization"
+exploitability = "high_cost"
+semantics_version = 1
+platforms = ["linux"]
+name_zh = "内网关注流"
+name_en = "Internal flows"
+summary_zh = "常驻内网关注规则命中的会话级流记录（五元组/首末时间/字节包数 + rule_id）。"
+summary_en = "Resident internal-attention sessions (5-tuple, timing, counters, and rule id)."
+
 # ── macOS ─────────────────────────────────────────────────────────
 
 [[units]]
 unit_id = "mac-login-session"
 family = "LoginSession"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -361,6 +519,7 @@ target = "last,lastb"
 [[units]]
 unit_id = "mac-privilege-exec"
 family = "PrivilegeExecution"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -375,6 +534,7 @@ target = "praudit(/var/audit)"
 [[units]]
 unit_id = "mac-software-change"
 family = "SoftwareChange"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -396,6 +556,7 @@ multiline = "indented"
 [[units]]
 unit_id = "mac-launchd-service"
 family = "ServiceLifecycle"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -411,6 +572,7 @@ target = "/var/log/com.apple.xpc.launchd/launchd.log"
 [[units]]
 unit_id = "mac-crash-panic"
 family = "CrashPanic"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -432,6 +594,7 @@ target = "/Library/Logs/DiagnosticReports/*.panic"
 [[units]]
 unit_id = "mac-network-wifi"
 family = "NetworkFirewall"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -453,6 +616,7 @@ target = "com.apple.alf"
 [[units]]
 unit_id = "mac-privacy-tcc"
 family = "PrivacyTcc"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -467,6 +631,7 @@ target = "sqlite-snapshot(TCC.db)"
 [[units]]
 unit_id = "mac-gatekeeper"
 family = "GatekeeperQuarantine"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -481,6 +646,7 @@ target = "syspolicyd"
 [[units]]
 unit_id = "mac-reboot-power"
 family = "RebootPower"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -496,6 +662,7 @@ target = "/var/log/shutdown_monitor.log"
 [[units]]
 unit_id = "mac-misc-system"
 family = "MiscSystem"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = ""
@@ -521,6 +688,7 @@ target = "/var/log/apache2/*"
 [[units]]
 unit_id = "mac-dev-toolchain"
 family = "DevToolchain"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = "installed:homebrew|xcode|orbstack"
@@ -541,6 +709,7 @@ target = "~/Library/Developer/Xcode/DerivedData/*/Logs/*"
 [[units]]
 unit_id = "mac-host-metrics"
 family = "HostMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "macos"
 match = ""
@@ -560,6 +729,7 @@ target = "15s"
 [[units]]
 unit_id = "mac-db-service"
 family = "DatabaseService"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 match = "any:path_exists:/opt/homebrew/var/log|path_exists:/opt/homebrew/var/mysql|path_exists:/usr/local/var/log|path_exists:/usr/local/var/mysql"
@@ -604,6 +774,7 @@ target = "/usr/local/var/mysql/*.err"
 [[units]]
 unit_id = "mac-storage-health"
 family = "StorageHealth"
+origin = "curated"
 capability = "collect_logs"
 platform = "macos"
 # 与 `linux-storage-health` 同一姿态：**不设门**。缺 `smartctl` 不是失败，而是
@@ -630,6 +801,7 @@ target = "/var/log/fsck_apfs*"
 [[units]]
 unit_id = "linux-auth-session"
 family = "LoginSession"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 # 两条路径是二选一：哪个存在采哪个。门控防「两个都不存在时还派一份空活」。
@@ -665,6 +837,7 @@ drop_if_contains = [
 [[units]]
 unit_id = "linux-sudo-log"
 family = "PrivilegeExecution"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 # sudo 触发行同时落在 secure/auth.log（由 linux-auth-session 采），这里只收命令级审计。
@@ -682,6 +855,7 @@ target = "/var/log/sudo.log"
 [[units]]
 unit_id = "linux-audit-log"
 family = "PrivilegeExecution"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 # 整文件跟尾：**不按 type= 丢行**（无专用规则的 type= 也要出，解析交给数据面）。
@@ -698,6 +872,7 @@ target = "/var/log/audit/audit.log"
 [[units]]
 unit_id = "linux-software-change"
 family = "SoftwareChange"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = ""
@@ -725,6 +900,7 @@ target = "/var/log/yum.log"
 [[units]]
 unit_id = "linux-service-lifecycle"
 family = "ServiceLifecycle"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = ""
@@ -740,6 +916,7 @@ target = "journalctl-unit"
 [[units]]
 unit_id = "linux-crash-panic"
 family = "CrashPanic"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = ""
@@ -765,6 +942,7 @@ target = "dmesg:panic"
 [[units]]
 unit_id = "linux-network-firewall"
 family = "NetworkFirewall"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = ""
@@ -784,6 +962,7 @@ target = "iptables-save"
 [[units]]
 unit_id = "linux-reboot-power"
 family = "RebootPower"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = ""
@@ -803,6 +982,7 @@ target = "last-reboot"
 [[units]]
 unit_id = "linux-misc-system"
 family = "MiscSystem"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = ""
@@ -821,6 +1001,7 @@ target = "/var/log/alternatives.log"
 [[units]]
 unit_id = "linux-kernel-system"
 family = "KernelSystem"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = "path_exists:/run/systemd/journal"
@@ -839,6 +1020,7 @@ target = "journalctl-kernel"
 [[units]]
 unit_id = "linux-db-service"
 family = "DatabaseService"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 # L3 受限搜索的**舰队级上限**（默认不开）。生效 roots = 本列表 ∩ 网关
@@ -927,6 +1109,7 @@ pattern = "*.log"
 [[units]]
 unit_id = "linux-storage-health"
 family = "StorageHealth"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = ""
@@ -947,6 +1130,7 @@ target = "/var/log/fsck*"
 [[units]]
 unit_id = "linux-container-stdout"
 family = "ContainerWorkload"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 # 有容器日志 symlink 目录才有这个面（kubelet 建 `/var/log/containers`；纯 Docker 主机没有）。
@@ -982,6 +1166,7 @@ multiline = "container_cri"
 [[units]]
 unit_id = "linux-docker-container-stdout"
 family = "ContainerWorkload"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 # 纯 Docker 主机（没有 kubelet）：容器日志在 `<docker-root>/containers/<id>/<id>-json.log`，
@@ -1023,6 +1208,7 @@ target = "/var/lib/docker/containers/*/*-json.log*"
 [[units]]
 unit_id = "linux-compute-workload"
 family = "ComputeWorkload"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = "installed:slurm|kubelet"
@@ -1045,6 +1231,7 @@ target = "dmesg:nvidia-xid"
 [[units]]
 unit_id = "linux-backup-job"
 family = "BackupJob"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = "installed:borg|restic|rsync"
@@ -1063,6 +1250,7 @@ target = "/var/log/restic/*"
 [[units]]
 unit_id = "linux-network-service"
 family = "NetworkService"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 match = ""
@@ -1081,6 +1269,7 @@ target = "/var/log/samba/*"
 [[units]]
 unit_id = "linux-suricata-eve"
 family = "TrafficInspection"
+origin = "curated"
 capability = "collect_logs"
 platform = "linux"
 # 事实门：文件在才采。没装 / 没开 Suricata 的机器不该被派这一面。
@@ -1112,7 +1301,8 @@ multiline = "none"
 [[units]]
 unit_id = "linux-host-flow"
 family = "NetworkFlow"
-capability = "collect_logs"
+origin = "curated"
+capability = "collect_flows"
 platform = "linux"
 match = ""
 rule_ref = "agent_uplink"
@@ -1152,7 +1342,8 @@ target = "auto"
 [[units]]
 unit_id = "linux-overlay-flow"
 family = "NetworkFlow"
-capability = "collect_logs"
+origin = "curated"
+capability = "collect_flows"
 platform = "linux"
 match = ""
 rule_ref = "agent_uplink"
@@ -1167,23 +1358,26 @@ status = "active"
 kind = "InterfaceFlow"
 target = "platform"
 
-# 内网关注流量（issue #68，横向移动可见性）：内网↔内网流量默认被公网面整体过滤，
-# 所以它是**独立采集面** `WatchFlow`，正文 `record_schema = "wist.internal_flow/v1"`
+# 内网关注流量（issue #68，横向移动可见性）：内网↔内网流量默认被公网面整体过滤。
+# D7（2026-12-19）：常驻内网关注已拆为独立面 `InternalFlow` 与新单元 `linux-internal-flow`；
+# 旧 `linux-watch-flow` 不再出现在当前目录（旧锁版工作仍引用旧包里的定义，重新授权走新单元）。
+# 正文 `record_schema = "wist.internal_flow/v1"`：
 # （会话级记录：五元组/首末时间/字节/包数 + `rule_id` + 连接来源与发起方）：
 #   · 规则 target 语法 `rule:<id>|cidr:<cidr>...|port:<n>...|iface:<name>` 由契约解析；
 #     命中口径：任一端的地址落在任一 CIDR **且**（配了端口时）任一端端口在白名单；
 #   · 这里给一份**策展默认**：RFC1918 + IPv6 ULA，端口取常见横向移动端口
 #     （22/135/445/3306/3389/5432/5985/5986/6379）；未命中规则的包不聚合，也不进公网面；
-#   · 不默认打开：只在 `linux-flow` 包（Feature）被授权后随 `NetworkFlow` 面展开；
-#     已授权的工作锁在旧 `catalog_version`，重新授权后才会带上本单元。
-#   · 规则目前是目录级（全网一份）；按主机下发不同规则属于后续平台配置面。
+#   · 不默认打开：只在独立 Feature 包 `linux-internal-flow` 被授权后展开；
 # 就绪度：**agentd ≥ 0.68.0** 才采得了这个面（更旧的预检就判 `agent_too_old`）；
 # 数据面仍走 `agent_uplink` 的 `FLOW:` 帧（正文不拆字段）；证据服务需支持
 # `wist.internal_flow/v1`（独立表/平面，升级顺序：网关 → 证据 → 知识库 → agentd）。
+# 常驻内网关注（D7 独立面 `InternalFlow`）。
+# 与 WatchFlow 执行内核/默认规则共用，但面、包、授权与预算分开；不进基线包（按主机显式授权）。
 [[units]]
-unit_id = "linux-watch-flow"
-family = "NetworkFlow"
-capability = "collect_logs"
+unit_id = "linux-internal-flow"
+family = "InternalFlow"
+origin = "curated"
+capability = "collect_flows"
 platform = "linux"
 match = ""
 rule_ref = "agent_uplink"
@@ -1193,11 +1387,12 @@ status = "active"
 
 [[units.sources]]
 kind = "WatchFlow"
-target = "rule:watch-flow|cidr:10.0.0.0/8|cidr:172.16.0.0/12|cidr:192.168.0.0/16|cidr:fc00::/7|port:22|port:135|port:445|port:3306|port:3389|port:5432|port:5985|port:5986|port:6379"
+target = "rule:internal-watch|cidr:10.0.0.0/8|cidr:172.16.0.0/12|cidr:192.168.0.0/16|cidr:fc00::/7|port:22|port:135|port:445|port:3306|port:3389|port:5432|port:5985|port:5986|port:6379"
 
 [[units]]
 unit_id = "linux-host-metrics"
 family = "HostMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = ""
@@ -1227,6 +1422,7 @@ target = "15s"
 [[units]]
 unit_id = "linux-kafka-metrics"
 family = "MessageQueueMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = ""
@@ -1241,6 +1437,7 @@ target = "auto"
 [[units]]
 unit_id = "linux-postgres-metrics"
 family = "DatabaseMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = ""
@@ -1255,6 +1452,7 @@ target = "auto"
 [[units]]
 unit_id = "linux-mysql-metrics"
 family = "DatabaseMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = ""
@@ -1269,6 +1467,7 @@ target = "auto"
 [[units]]
 unit_id = "linux-doris-metrics"
 family = "DatabaseMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = ""
@@ -1295,6 +1494,7 @@ target = "auto"
 [[units]]
 unit_id = "mac-postgres-metrics"
 family = "DatabaseMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "macos"
 match = "any:container:postgres|container:pg|port:5432|path_exists:/opt/homebrew/var/postgres|path_exists:/usr/local/var/postgres|path_exists:/opt/homebrew/var/postgresql@14|path_exists:/opt/homebrew/var/postgresql@15|path_exists:/opt/homebrew/var/postgresql@16|path_exists:/opt/homebrew/var/postgresql@17|path_exists:/opt/homebrew/var/postgresql@18|path_exists:/usr/local/var/postgresql@14|path_exists:/usr/local/var/postgresql@15|path_exists:/usr/local/var/postgresql@16|path_exists:/usr/local/var/postgresql@17|path_exists:/usr/local/var/postgresql@18"
@@ -1310,6 +1510,7 @@ target = "auto"
 [[units]]
 unit_id = "mac-mysql-metrics"
 family = "DatabaseMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "macos"
 match = "any:container:mysql|container:mariadb|container:tidb|port:3306|path_exists:/opt/homebrew/var/mysql|path_exists:/usr/local/var/mysql|path_exists:/opt/homebrew/etc/my.cnf|path_exists:/usr/local/etc/my.cnf"
@@ -1325,6 +1526,7 @@ target = "auto"
 [[units]]
 unit_id = "mac-doris-metrics"
 family = "DatabaseMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "macos"
 # Homebrew 没有 Doris 公式，装法不定：只靠端口（FE 的 MySQL 协议口）。
@@ -1353,6 +1555,7 @@ target = "auto"
 [[units]]
 unit_id = "linux-keyproc-kafka"
 family = "ProcessMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = "any:path_exists:/etc/kafka|path_exists:/opt/kafka|path_exists:/var/lib/kafka|port:9092"
@@ -1372,6 +1575,7 @@ target = "unit:kafka|port:9092|exe:kafka"
 [[units]]
 unit_id = "linux-keyproc-nginx"
 family = "ProcessMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = "any:path_exists:/etc/nginx|port:80|port:443"
@@ -1394,6 +1598,7 @@ target = "unit:nginx|exe:nginx"
 [[units]]
 unit_id = "linux-keyproc-redis"
 family = "ProcessMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = "any:path_exists:/etc/redis|port:6379"
@@ -1413,6 +1618,7 @@ target = "unit:redis|port:6379|exe:redis-server"
 [[units]]
 unit_id = "linux-keyproc-postgres"
 family = "ProcessMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = "any:path_exists:/etc/postgresql|port:5432"
@@ -1445,6 +1651,7 @@ target = "unit:postgresql|port:5432|exe:postgres"
 [[units]]
 unit_id = "linux-container-metrics"
 family = "ContainerMetrics"
+origin = "curated"
 capability = "collect_metrics"
 platform = "linux"
 match = "path_exists:/run/containerd|/var/run/containerd|/run/docker|/var/run/docker"
@@ -1476,6 +1683,7 @@ target = "auto"
 [[units]]
 unit_id = "windows-evtlog-system"
 family = "KernelSystem"
+origin = "curated"
 capability = "collect_logs"
 platform = "windows"
 match = ""
@@ -1490,6 +1698,7 @@ target = "win-evtx-system"
 [[units]]
 unit_id = "windows-evtlog-application"
 family = "ApplicationLog"
+origin = "curated"
 capability = "collect_logs"
 platform = "windows"
 match = ""
@@ -1507,6 +1716,7 @@ target = "win-evtx-application"
 [[units]]
 unit_id = "windows-evtlog-security"
 family = "LoginSession"
+origin = "curated"
 capability = "collect_logs"
 platform = "windows"
 match = ""
@@ -1525,6 +1735,7 @@ target = "win-evtx-channel:Security"
 [[units]]
 unit_id = "windows-evtlog-sysmon"
 family = "PrivilegeExecution"
+origin = "curated"
 capability = "collect_logs"
 platform = "windows"
 match = ""

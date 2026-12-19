@@ -1,0 +1,48 @@
+# 服务类型 → 采集面映射（D4）
+#
+# 来源：`wist-software-kb` 各产品 profile 的 `observability.log_faces` / `metric_faces`
+# （产品由 `products/*.toml` 的 `canonical_name` / `aliases` 与关键服务 `service_type` 对齐）。
+# 本文件是随知识库包发布的运行期投影（gateway 只能读到 wist-knowledge 包）；
+# `wist-design/scripts/check-collection-surfaces.sh` 会校验它与 software-kb profile 一致——
+# 改 profile 必须同步改这里，不靠人工记忆。
+#
+# 字段：
+#   log_faces     服务自己的日志面（DatabaseService / NetworkService …）
+#   metric_faces  服务自己的指标面（DatabaseMetrics / MessageQueueMetrics …）
+# 载体面（ContainerWorkload / ContainerMetrics）由运行方式按 `collection-faces-ia.md`
+# 在消费方派生，不写进本表。
+
+schema_version = 1
+catalog_version = 39
+
+[service_types.postgres]
+log_faces = ["DatabaseService"]
+metric_faces = ["DatabaseMetrics"]
+
+[service_types.mysql]
+log_faces = ["DatabaseService"]
+metric_faces = ["DatabaseMetrics"]
+
+[service_types.doris]
+log_faces = ["DatabaseService"]
+metric_faces = ["DatabaseMetrics"]
+
+[service_types.kafka]
+log_faces = []
+metric_faces = ["MessageQueueMetrics"]
+
+[service_types.redis]
+log_faces = ["DatabaseService"]
+metric_faces = []
+
+[service_types.nginx]
+log_faces = ["NetworkService"]
+metric_faces = []
+
+[service_types.rabbitmq]
+log_faces = []
+metric_faces = []
+
+[service_types.elasticsearch]
+log_faces = []
+metric_faces = []

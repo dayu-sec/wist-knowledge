@@ -36,6 +36,10 @@ FILE_TO_KEY = {
     "catalog.toml": "catalog_version",
     "packs.toml": "catalog_version",
     "templates.toml": "template_version",
+    # 敏感度策略表（D9）：随目录按 catalog_version 生效，改了不涨版本会让旧策略锁版错位。
+    "sensitivity-policy.toml": "catalog_version",
+    # 服务类型→面投影（D4）：从 software-kb profile 派生，随目录版本生效。
+    "service-faces.toml": "catalog_version",
     "purpose-rules.toml": "purpose_version",
     "aspect-policies.toml": "policy_version",
     # 导出器运行参数（二进制搜索目录 / 周期 / 超时）：只影响“去哪找工具、多久跑一次”，

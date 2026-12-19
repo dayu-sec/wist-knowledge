@@ -36,10 +36,10 @@ template_id = "macos"
 machine_class = "MacDaily"
 platform = "macos"
 pack_refs = ["macos-base", "macos-dev"]
-catalog_version = 37
-# 19：catalog 36 → 37（内网关注单元/来源改名 `WatchFlow`），macOS 面集**未变**；抬它是因为
-# 内容版本门禁按「模板版本的最大值」判单调。
-template_version = 19
+catalog_version = 39
+# 20：catalog 37 → 39（D2/D4/D7/D8/D9 采集面元数据与 `InternalFlow`），macOS 面集**未变**；
+# 抬它是因为内容版本门禁按「模板版本的最大值」判单调。
+template_version = 20
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-08T00:00:00Z"
@@ -61,10 +61,11 @@ machine_class = "LinuxHost"
 platform = "linux"
 # 全平台包的并集：`linux-workload` 的单元自带 `installed:slurm|kubelet` 门，
 # `linux-datastore` / `linux-messaging` / `linux-ops-extra` 的面也各自有门（或靠 target）。
-pack_refs = ["linux-base", "linux-workload", "linux-datastore", "linux-messaging", "linux-process-metrics", "linux-container-metrics", "linux-ops-extra", "linux-ids", "linux-flow"]
-catalog_version = 37
-# 17：`linux-flow` 包的内网关注单元改名 `linux-watch-flow`（`WatchFlow`）；其余不变。
-template_version = 17
+pack_refs = ["linux-base", "linux-workload", "linux-datastore", "linux-messaging", "linux-process-metrics", "linux-container-metrics", "linux-ops-extra", "linux-ids", "linux-flow", "linux-internal-flow"]
+catalog_version = 39
+# 18：catalog 38 → 39（D7：新增 `InternalFlow` 面与独立 `linux-internal-flow` 包；
+# `NetworkFlow` 移除常驻 `linux-watch-flow`）。
+template_version = 18
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-08T00:00:00Z"
@@ -78,7 +79,7 @@ template_id = "windows-server"
 machine_class = "WindowsServer"
 platform = "windows"
 pack_refs = ["windows-base"]
-catalog_version = 37
+catalog_version = 39
 template_version = 1
 status = "draft"
 curated_by = "platform-maintenance"

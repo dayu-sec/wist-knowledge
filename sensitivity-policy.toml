@@ -1,0 +1,90 @@
+# 采集敏感度两维 → 策略档 / 策略参数（D9）
+#
+# 两维是输入：`impact_scope`（shared/organization/individual）与
+# `exploitability`（unusable/high_cost/low_cost）；策略档（policy_tier）是**派生值**，
+# 不写进面/单元记录。本表随知识库包按 `catalog_version` 生效。
+#
+# 纪律：
+#   * 3×3 映射必须与 `wist-contracts::sensitivity::derive_policy_tier` 一致且单调；
+#   * 租户覆盖只能在基线之上收紧，不能放宽；
+#   * 脱敏规则正文在 agentd `collection/redaction-policy.toml`，这里只引用规则组名；
+#   * 调查/证据旧 6 档保持不变，`[legacy_6]` 只提供单向粗粒度映射（展示/检索）。
+#
+# 下面数值是**初始基线**，由数据面/证据服务联合评审后冻结。
+
+schema_version = 1
+catalog_version = 39
+
+# 3×3：impact_scope × exploitability → policy_tier
+[severity.shared]
+unusable = "open"
+high_cost = "internal"
+low_cost = "restricted"
+
+[severity.organization]
+unusable = "internal"
+high_cost = "restricted"
+low_cost = "strict"
+
+[severity.individual]
+unusable = "restricted"
+high_cost = "strict"
+low_cost = "strict"
+
+# 按策略档的参数基线（按内容形态给出保留期）
+[params.open]
+retention_days_logs = 30
+retention_days_metrics = 90
+retention_days_flow_records = 30
+read_roles = ["tenant_admin", "operator"]
+redaction_groups = ["none"]
+allowed_sinks = ["default"]
+
+[params.internal]
+retention_days_logs = 14
+retention_days_metrics = 90
+retention_days_flow_records = 14
+read_roles = ["tenant_admin", "operator"]
+redaction_groups = ["secrets_basic"]
+allowed_sinks = ["default"]
+
+[params.restricted]
+retention_days_logs = 7
+retention_days_metrics = 30
+retention_days_flow_records = 7
+read_roles = ["tenant_admin", "restricted_reader"]
+redaction_groups = ["secrets_strict"]
+allowed_sinks = ["approved"]
+
+[params.strict]
+retention_days_logs = 3
+retention_days_metrics = 7
+retention_days_flow_records = 3
+read_roles = ["explicit_user"]
+redaction_groups = ["secrets_strict", "identity_hash"]
+allowed_sinks = ["isolated", "approved"]
+
+# 调查/证据旧 6 档 → 两维（单向、仅展示/检索）
+[legacy_6.metrics]
+impact_scope = "shared"
+exploitability = "unusable"
+
+[legacy_6.paths]
+impact_scope = "organization"
+exploitability = "high_cost"
+
+[legacy_6.commandlines]
+impact_scope = "organization"
+exploitability = "low_cost"
+
+[legacy_6.identities]
+impact_scope = "individual"
+exploitability = "high_cost"
+
+[legacy_6.secret_metadata]
+impact_scope = "individual"
+exploitability = "low_cost"
+
+[legacy_6.security_posture]
+impact_scope = "individual"
+exploitability = "low_cost"

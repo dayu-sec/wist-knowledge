@@ -5,6 +5,46 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.22.0] - 2026-12-19
+
+**采集正交化 D0–D12 内容落地：27 面（新增 `InternalFlow`）、面级正交轴、
+两维敏感度策略表、服务→面投射表。**
+
+### 新增
+
+- **`InternalFlow` 面（D7）**：常驻内网关注流（`ContentKind=FlowRecords`、
+  `ExecutionShape=rule_watch`、`scope=host`），与限时观测 `watch_flow` 共用执行内核、
+  但独立面 / 独立 Feature 包 / 独立授权与预算。新单元 `linux-internal-flow`
+  （`WatchFlow` 来源，默认规则 id `internal-watch`，仍要求 agentd ≥ 0.68.0）；
+  `NetworkFlow` 只保留 `linux-host-flow` / `linux-overlay-flow`。
+- **`sensitivity-policy.toml`（D9）**：`impact_scope × exploitability` 3×3 → 策略档
+  （open / internal / restricted / strict）与保留期 / 读取角色 / 脱敏规则组 / 落点基线；
+  `[legacy_6]` 提供旧 6 档到两维的单向映射。
+- **`service-faces.toml`（D4）**：服务类型 → `log_faces` / `metric_faces` 运行期投影
+  （与 `wist-software-kb` profile 一致，由 `wist-design/scripts/check-collection-surfaces.sh` 校验）。
+
+### 变更
+
+- `catalog.toml`：26 面 → **27 面**；每个面补类别级正交轴
+  `content_kind` / `scope` / `impact_scope` / `exploitability` / `semantics_version`
+  （`ApplicationLog` 另带 `origins = ["curated", "host_config"]`）；全部单元补 `origin = "curated"`；
+  三个流单元 `capability` 改为 `collect_flows`。
+- `packs.toml`：`linux-flow` 移除 `linux-watch-flow`；新增独立 Feature 包
+  `linux-internal-flow`（`InternalFlow`，不进基线）。
+- 内容版本：`catalog_version` 37 → **39**；`template_version` 最大值 19 → **20**
+  （`linux-host` 17→18、`macos` 19→20）；`sensitivity-policy.toml` / `service-faces.toml` 随目录锁 39。
+- `scripts/package.sh`：打包白名单加入 `sensitivity-policy.toml` / `service-faces.toml`；
+  `scripts/check_content_versions.py` 登记两份文件由 `catalog_version` 驱动。
+- `compat.json`：`requires.wist-gateway` 抬到 **>=0.88.0**（只有带 `wist-contracts 0.21`
+  的网关才认 `collect_flows` 与面级正交字段）。
+
+### 兼容与顺序
+
+- 升级顺序：**网关 0.88.0 → 证据服务（支持 `wist.internal_flow/v1`）→ 知识库 0.22.0 →
+  agentd 0.71.0**。
+- 旧 `linux-watch-flow` 授权锁在旧 `catalog_version`，重新授权会走 `InternalFlow` 面的
+  `linux-internal-flow`。
+
 ## [0.21.0] - 2026-12-17
 
 **内网关注采集面统一改名 `WatchFlow`（issue #68）。**

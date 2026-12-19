@@ -16,7 +16,7 @@
 # 即：合并后每台 Mac 都能采的面 = 主机普遍能力；开发机专有面靠**库的真实存在**展开。
 #
 # 以下字段**不写**（由装载/展开时派生并校验，写死只会漂移）：
-#   capability_scope   = 解析后单元能力的并集（collect_logs / collect_metrics）
+#   capability_scope   = 解析后单元能力的并集（collect_logs / collect_metrics / collect_flows）
 #   required_privileges = **裁剪后**单元的 requires_privilege 并集（记进 SelectionBasis，非模板）
 #
 # 状态语义（与目录里单元的**采集就绪度**分开，不再混成一个 status）：

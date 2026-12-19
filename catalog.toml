@@ -1312,6 +1312,9 @@ requires_privilege = "root"
 # 记录版本：agentd `[telemetry.flows] record_version` 默认 `v1`，下游双读就绪后逐机灰度到
 # `v2`（`wist.host_flow/v2`：新增 `traffic_role` / `instigated_by` / `initiated_direction` /
 # 可选 `tcp_flags`）；目录不区分版本，正文原样入证据服务。
+# 能力名 `collect_flows` 从 agentd 0.71.0 起才有：更旧的 agentd 只认 `collect_logs`，
+# 直接下发会静默不采流，所以这里按能力版本抬高最低要求。
+min_agentd_version = "0.71.0"
 status = "active"
 
 [[units.sources]]
@@ -1348,10 +1351,10 @@ platform = "linux"
 match = ""
 rule_ref = "agent_uplink"
 requires_privilege = "root"
-# 这一面（`InterfaceFlow`）从 agentd 0.61.1 起才有。写在这里而不是全包 `min_agentd_version`：
-# 只有这个单元需要，不达标的机器在**预检**就得到「要升级 agentd」（`agent_too_old`），
-# 比派下去再报 `unsupported` 好定位。
-min_agentd_version = "0.61.1"
+# 这一面（`InterfaceFlow`）从 agentd 0.61.1 起才有；能力名 `collect_flows` 从 0.71.0 起才有。
+# 写在这里而不是全包 `min_agentd_version`：只有这个单元需要，不达标的机器在**预检**就得到
+# 「要升级 agentd」（`agent_too_old`），比派下去再报 `unsupported` 好定位。
+min_agentd_version = "0.71.0"
 status = "active"
 
 [[units.sources]]
@@ -1368,7 +1371,8 @@ target = "platform"
 #   · 这里给一份**策展默认**：RFC1918 + IPv6 ULA，端口取常见横向移动端口
 #     （22/135/445/3306/3389/5432/5985/5986/6379）；未命中规则的包不聚合，也不进公网面；
 #   · 不默认打开：只在独立 Feature 包 `linux-internal-flow` 被授权后展开；
-# 就绪度：**agentd ≥ 0.68.0** 才采得了这个面（更旧的预检就判 `agent_too_old`）；
+# 就绪度：`WatchFlow` 采集器从 agentd 0.68.0 起才有；能力名 `collect_flows` 从 0.71.0 起才有
+# （旧 agentd 不认 `collect_flows`，更旧的预检就判 `agent_too_old`）；
 # 数据面仍走 `agent_uplink` 的 `FLOW:` 帧（正文不拆字段）；证据服务需支持
 # `wist.internal_flow/v1`（独立表/平面，升级顺序：网关 → 证据 → 知识库 → agentd）。
 # 常驻内网关注（D7 独立面 `InternalFlow`）。
@@ -1382,7 +1386,7 @@ platform = "linux"
 match = ""
 rule_ref = "agent_uplink"
 requires_privilege = "root"
-min_agentd_version = "0.68.0"
+min_agentd_version = "0.71.0"
 status = "active"
 
 [[units.sources]]

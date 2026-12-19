@@ -15,11 +15,12 @@
 - **`InternalFlow` 面（D7）**：常驻内网关注流（`ContentKind=FlowRecords`、
   `ExecutionShape=rule_watch`、`scope=host`），与限时观测 `watch_flow` 共用执行内核、
   但独立面 / 独立 Feature 包 / 独立授权与预算。新单元 `linux-internal-flow`
-  （`WatchFlow` 来源，默认规则 id `internal-watch`，仍要求 agentd ≥ 0.68.0）；
+  （`WatchFlow` 来源，默认规则 id `internal-watch`，要求 agentd ≥ 0.71.0）；
   `NetworkFlow` 只保留 `linux-host-flow` / `linux-overlay-flow`。
-- **`sensitivity-policy.toml`（D9）**：`impact_scope × exploitability` 3×3 → 策略档
+- **`sensitivity-policy.toml`（D9，声明与校验）**：`impact_scope × exploitability` 3×3 → 策略档
   （open / internal / restricted / strict）与保留期 / 读取角色 / 脱敏规则组 / 落点基线；
   `[legacy_6]` 提供旧 6 档到两维的单向映射。
+  注意：本期只做策略表声明与校验；采集侧脱敏执行、产物携带两维与数据面保留期映射属 P6，未接线。
 - **`service-faces.toml`（D4）**：服务类型 → `log_faces` / `metric_faces` 运行期投影
   （与 `wist-software-kb` profile 一致，由 `wist-design/scripts/check-collection-surfaces.sh` 校验）。
 
@@ -28,7 +29,8 @@
 - `catalog.toml`：26 面 → **27 面**；每个面补类别级正交轴
   `content_kind` / `scope` / `impact_scope` / `exploitability` / `semantics_version`
   （`ApplicationLog` 另带 `origins = ["curated", "host_config"]`）；全部单元补 `origin = "curated"`；
-  三个流单元 `capability` 改为 `collect_flows`。
+  三个流单元 `capability` 改为 `collect_flows`，并把三个流单元的 `min_agentd_version` 统一抬到
+  **0.71.0**（`collect_flows` 能力从 agentd 0.71.0 起才存在；旧 agentd 会在预检报 `agent_too_old`）。
 - `packs.toml`：`linux-flow` 移除 `linux-watch-flow`；新增独立 Feature 包
   `linux-internal-flow`（`InternalFlow`，不进基线）。
 - 内容版本：`catalog_version` 37 → **39**；`template_version` 最大值 19 → **20**
@@ -36,7 +38,8 @@
 - `scripts/package.sh`：打包白名单加入 `sensitivity-policy.toml` / `service-faces.toml`；
   `scripts/check_content_versions.py` 登记两份文件由 `catalog_version` 驱动。
 - `compat.json`：`requires.wist-gateway` 抬到 **>=0.88.0**（只有带 `wist-contracts 0.21`
-  的网关才认 `collect_flows` 与面级正交字段）。
+  的网关才认 `collect_flows` 与面级正交字段）；`supports.wist-agentd` 抬到 **>=0.71.0**
+  （三个流单元使用 `collect_flows` 能力名；低于 0.71.0 的 agentd 只能采其余非流面）。
 
 ### 兼容与顺序
 

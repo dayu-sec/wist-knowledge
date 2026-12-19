@@ -27,7 +27,7 @@ jobs:
         run: ./scripts/package.sh --dry-run
 
       - name: TOML parses
-        # 五份策展数据都必须是合法 TOML（网关读的是它们，打包脚本只做白名单拷贝）。
+        # 全部打包白名单里的策展数据（含 sensitivity-policy / service-faces / exporters）都必须是合法 TOML。
         run: |
           python3 - <<'PY'
           import pathlib, tomllib
@@ -38,6 +38,9 @@ jobs:
               "templates.toml",
               "purpose-rules.toml",
               "aspect-policies.toml",
+              "sensitivity-policy.toml",
+              "service-faces.toml",
+              "exporters.toml",
           ]
           for name in names:
               tomllib.loads(pathlib.Path(name).read_text(encoding="utf-8"))

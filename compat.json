@@ -5,7 +5,7 @@
     "wist-gateway": ">=0.88.0"
   },
   "supports": {
-    "wist-agentd": ">=0.48.0"
+    "wist-agentd": ">=0.71.0"
   },
   "coexists_with": {},
   "compat_mode": false,

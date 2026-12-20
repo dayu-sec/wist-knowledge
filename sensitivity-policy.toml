@@ -7,13 +7,13 @@
 # 纪律：
 #   * 3×3 映射必须与 `wist-contracts::sensitivity::derive_policy_tier` 一致且单调；
 #   * 租户覆盖只能在基线之上收紧，不能放宽；
-#   * 脱敏规则正文在 agentd `collection/redaction-policy.toml`，这里只引用规则组名；
+#   * 脱敏规则正文由数据面执行（agentd 只保留密钥禁采 `secret_guard`），这里只引用规则组名；
 #   * 调查/证据旧 6 档保持不变，`[legacy_6]` 只提供单向粗粒度映射（展示/检索）。
 #
 # 下面数值是**初始基线**，由数据面/证据服务联合评审后冻结。
 
 schema_version = 1
-catalog_version = 42
+catalog_version = 43
 
 # 3×3：impact_scope × exploitability → policy_tier
 [severity.shared]

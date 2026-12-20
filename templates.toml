@@ -35,9 +35,9 @@ template_id = "macos"
 machine_class = "MacDaily"
 platform = "macos"
 pack_refs = ["macos-base", "macos-dev"]
-catalog_version = 42
+catalog_version = 43
 # 23：catalog 41 → 42（采集面文案收窄 + Linux 非 systemd panic dmesg 兜底单元）。
-template_version = 23
+template_version = 24
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-08T00:00:00Z"
@@ -59,9 +59,9 @@ machine_class = "LinuxHost"
 platform = "linux"
 # 全平台包的并集：`linux-datastore` / `linux-messaging` 的面各自有门（或靠 target）。
 pack_refs = ["linux-base", "linux-datastore", "linux-messaging", "linux-process-metrics", "linux-container-metrics", "linux-ids", "linux-flow", "linux-internal-flow"]
-catalog_version = 42
+catalog_version = 43
 # 21：catalog 41 → 42（`linux-base` 增加非 systemd 的 `linux-crash-panic-dmesg` 兜底单元）。
-template_version = 21
+template_version = 22
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-08T00:00:00Z"
@@ -74,9 +74,9 @@ curated_at = "2026-12-08T00:00:00Z"
 template_id = "windows-server"
 machine_class = "WindowsServer"
 platform = "windows"
-pack_refs = ["windows-base"]
-catalog_version = 42
-template_version = 1
+pack_refs = ["windows-base", "windows-flow"]
+catalog_version = 43
+template_version = 2
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-13T00:00:00Z"

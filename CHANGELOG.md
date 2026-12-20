@@ -5,6 +5,36 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.24.0] - 2026-12-20
+
+**Windows 网络流：Sysmon 连接事件单元（`windows-sysmon-flow`）+ `NetworkFlow` 面加 Windows。**
+
+### 新增
+
+- `catalog.toml`：`NetworkFlow.platforms` 加 `windows`（family 语义补充：Windows 为 Sysmon 连接事件，
+  一连接一条、无字节/包数）；新单元 `windows-sysmon-flow`（family `NetworkFlow`、
+  `capability = collect_flows`、`platform = windows`、`origin = curated`、`rule_ref = agent_uplink`、
+  `min_agentd_version = "0.74.0"`，来源 `kind = "SysmonFlow"`、
+  `target = "Microsoft-Windows-Sysmon/Operational"`）。
+- `packs.toml`：新 Feature 包 `windows-flow`（`families = ["NetworkFlow"]`、`unit_refs = ["windows-sysmon-flow"]`），
+  **不进 `windows-base` 基线**（需客户安装 Sysmon；不默认开启）。
+- `templates.toml`：`windows-server` 的 `pack_refs` 加 `windows-flow`（`template_version` 1 → 2）；
+  另两个模板的 `catalog_version` / `template_version` 同步（macos 23 → 24、linux-host 21 → 22）。
+
+### 变更（catalog_version 42 → 43）
+
+- 11 个既有 pack、3 个 template、`sensitivity-policy.toml`、`service-faces.toml` 的 `catalog_version` 全部 43；
+- `sensitivity-policy.toml` 头部注释改掉已删除的 `collection/redaction-policy.toml` 引用
+  （脱敏规则正文由数据面执行，agentd 只保留 `secret_guard`）。
+
+### 兼容 / 升级顺序
+
+- 依赖 `wist-contracts 0.24`（新 `SysmonFlow` 来源 kind 与 `wist.sysmon_flow/v1` 记录）：
+  必须按 **contracts 0.24 → api 0.24 / validate 0.23 / metrics 0.32 → gateway 0.92.0 → 本知识包 →
+  agentd 0.74.0** 的顺序升级；旧网关会把含 `SysmonFlow` 的包整包拒绝（`unknown source kind "SysmonFlow"`）。
+- `compat.json`：`version` 0.24.0；`requires.wist-gateway` >= 0.92.0（首个依赖 contracts 0.24 的网关）。
+- 新单元只对 `agentd >= 0.74.0` 派发（单元 `min_agentd_version`）；Sysmon 基线未满足时由 agentd 报原因。
+
 ## [0.23.0] - 2026-12-20
 
 **采集面清理：27 面 → 19 面，去掉空转 / 重复面与全部 draft 单元，明确崩溃/重启事件归属。**

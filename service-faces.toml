@@ -7,13 +7,13 @@
 # 改 profile 必须同步改这里，不靠人工记忆。
 #
 # 字段：
-#   log_faces     服务自己的日志面（DatabaseService / NetworkService …）
+#   log_faces     服务自己的日志面（DatabaseService …）
 #   metric_faces  服务自己的指标面（DatabaseMetrics / MessageQueueMetrics …）
 # 载体面（ContainerWorkload / ContainerMetrics）由运行方式按 `collection-faces-ia.md`
 # 在消费方派生，不写进本表。
 
 schema_version = 1
-catalog_version = 39
+catalog_version = 42
 
 [service_types.postgres]
 log_faces = ["DatabaseService"]
@@ -36,7 +36,7 @@ log_faces = ["DatabaseService"]
 metric_faces = []
 
 [service_types.nginx]
-log_faces = ["NetworkService"]
+log_faces = []
 metric_faces = []
 
 [service_types.rabbitmq]

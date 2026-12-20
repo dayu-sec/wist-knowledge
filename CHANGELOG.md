@@ -5,6 +5,32 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.23.0] - 2026-12-20
+
+**采集面清理：27 面 → 19 面，去掉空转 / 重复面与全部 draft 单元，明确崩溃/重启事件归属。**
+
+### 改造
+
+- 删除面：`MiscSystem`、`NetworkService`、`NetworkFirewall`、`PrivacyTcc`、
+  `GatekeeperQuarantine`、`DevToolchain`、`ComputeWorkload`、`BackupJob`。
+- 删除 13 个单元：`mac-misc-system` / `linux-misc-system` / `linux-network-service` /
+  `mac-network-wifi` / `linux-network-firewall` / `mac-login-session` /
+  `mac-privilege-exec` / `mac-crash-panic` / `mac-privacy-tcc` / `mac-gatekeeper` /
+  `mac-dev-toolchain` / `linux-compute-workload` / `linux-backup-job`；
+  新增 1 个 `linux-crash-panic-dmesg`（最终 19 面 / 40 单元，全部 `active`；无 draft 单元）。
+- `MiscSystem` 拆归：`/var/log/alternatives.log` → `linux-software-change`，
+  `/var/log/cron` → `linux-backup-job`（随后随面删除）；`fsck_apfs*` 保留在 `StorageHealth`。
+- 崩溃/重启归属：`CrashPanic` 只收应用崩溃现场（coredump / `/var/crash/*`）；
+  `KernelSystem` 是 systemd 主机的内核日志权威源（含 panic / OOM）；新增非 systemd 兜底单元
+  `linux-crash-panic-dmesg`（`match = not_path_exists:/run/systemd/journal`）采 `dmesg:panic`；
+  `RebootPower` 只收关机/重启/电源生命周期事件。
+- 文案口径：`StorageHealth` 去掉“容量”（容量归 `HostMetrics`）；`TrafficInspection` 改为
+  “IDS 事件（当前载体 Suricata eve.json）”。
+- 服务面：nginx profile 的 `log_faces` 置空（`NetworkService` 已删除）。
+- 内容版本：`catalog_version` 39 → **42**；`macos` `template_version` 20 → **23**；
+  `linux-host` 18 → **21**；`service-faces.toml` / `sensitivity-policy.toml` 同步 42。
+- 兼容性：`requires.wist-gateway` 抬到 **>=0.90.0**（旧网关的追加式校验会拒绝退场面）。
+
 ## [0.22.0] - 2026-12-19
 
 **采集正交化 D0–D12 内容落地：27 面（新增 `InternalFlow`）、面级正交轴、

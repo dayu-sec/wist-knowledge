@@ -33,15 +33,15 @@
 #   status：**采集就绪度** —— active（可以派下去采：有来源，且至少一条来源 agentd 真能执行）
 #           | draft（面已定，但还没到能采）| deprecated
 #
-# 现状（macOS）：5 个面可采（active）—— mac-software-change、mac-reboot-power、
-#   mac-network-wifi、mac-launchd-service、mac-host-metrics。
-# 现状（Linux）：14 个面可采 —— 按面分：
+# 现状（macOS）：SoftwareChange / ServiceLifecycle / RebootPower / HostMetrics（macos-base），
+#   DatabaseService / DatabaseMetrics / StorageHealth（macos-dev）。
+# 现状（Linux）：按面分：
 #   LoginSession / PrivilegeExecution / SoftwareChange（`auth.log`/`secure`、`sudo.log`、
-#   `audit.log` 整文件跟尾、`dpkg.log`/`apt`/`dnf`/`yum`）、
-#   ServiceLifecycle / CrashPanic / NetworkFirewall / RebootPower / KernelSystem / StorageHealth
-#   （`journalctl-*`、`dmesg`、`nft`/`iptables-save`、`last`、`smartctl` 等导出器；
+#   `audit.log` 整文件跟尾、`dpkg.log`/`apt`/`dnf`/`yum`、`alternatives.log`）、
+#   ServiceLifecycle / CrashPanic / RebootPower / KernelSystem / StorageHealth
+#   （`journalctl-*`、`dmesg`、`last`、`smartctl` 等导出器；
 #   CrashPanic 与 StorageHealth 另有 coredump / fsck 通配）、HostMetrics（指标）、
-#   ComputeWorkload（容器 stdout：`/var/log/containers/*.log`；13 business / 15 gateway /
+#   ContainerWorkload（容器 stdout：`/var/log/containers/*.log`；13 business / 15 gateway /
 #   16 k8s_pod 是**同一批流**的三种归类，采集侧只采一次，归类由数据面按正文分派）、
 #   DatabaseService（Postgres csvlog / MySQL slow log；记录边界见 W4）、
 #   ProcessMetrics（**关键进程指标**：按策展签名选代表进程，见文件末尾的 `linux-keyproc-*`；
@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 39
+catalog_version = 42
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -166,20 +166,8 @@ exploitability = "high_cost"
 semantics_version = 1
 name_zh = "崩溃与 Panic"
 name_en = "Crashes & panics"
-summary_zh = "应用崩溃与内核 panic。"
-summary_en = "Application crashes and kernel panics."
-
-[[families]]
-id = "NetworkFirewall"
-content_kind = "Logs"
-scope = "host"
-impact_scope = "organization"
-exploitability = "high_cost"
-semantics_version = 1
-name_zh = "网络与防火墙"
-name_en = "Network & firewall"
-summary_zh = "网络、防火墙与 Wi-Fi。"
-summary_en = "Network, firewall, and Wi-Fi events."
+summary_zh = "应用崩溃现场（coredump / crash dump）；非 systemd 主机的内核 panic 走 dmesg 兜底。"
+summary_en = "Application crash artifacts (coredump / crash dumps); dmesg fallback for kernel panics on non-systemd hosts."
 
 [[families]]
 id = "RebootPower"
@@ -190,25 +178,13 @@ exploitability = "high_cost"
 semantics_version = 1
 name_zh = "关机与重启"
 name_en = "Shutdown & reboot"
-summary_zh = "关机、重启与电源事件。"
-summary_en = "Shutdown, reboot, and power events."
-
-[[families]]
-id = "MiscSystem"
-content_kind = "Logs"
-scope = "host"
-impact_scope = "organization"
-exploitability = "high_cost"
-semantics_version = 1
-name_zh = "系统杂项"
-name_en = "System misc"
-summary_zh = "系统杂项日志。"
-summary_en = "Miscellaneous system logs."
+summary_zh = "关机、重启与电源生命周期事件。"
+summary_en = "Shutdown, reboot, and power lifecycle events."
 
 # 自定义采集目录：**业务/自建应用**的文本日志（按目录 + 可选后缀采）。
 #
 # 为什么单开一面：这个面描述“数据是什么”（应用自己的日志），量级/保留期/下游消费者
-# 与 MiscSystem（系统杂项）都不同，混进去两边口径都不成立。
+# 与系统日志类面都不同，混进去两边口径都不成立。
 #
 # **单元有两种 origin（D8）**：
 #   - curated：Windows 事件日志的 Application 通道（`windows-evtlog-application`，EvtApi）；
@@ -312,45 +288,6 @@ summary_zh = "按容器维度的运行指标（内存 / CPU / 状态），目标
 summary_en = "Per-container runtime metrics (memory, CPU, state); targets come from local container discovery."
 
 [[families]]
-id = "PrivacyTcc"
-content_kind = "Logs"
-scope = "host"
-impact_scope = "individual"
-exploitability = "low_cost"
-semantics_version = 1
-platforms = ["macos"]
-name_zh = "隐私与钥匙串"
-name_en = "Privacy & Keychain"
-summary_zh = "隐私授权（TCC）与 Keychain。"
-summary_en = "Privacy permissions (TCC) and Keychain."
-
-[[families]]
-id = "GatekeeperQuarantine"
-content_kind = "Logs"
-scope = "host"
-impact_scope = "individual"
-exploitability = "high_cost"
-semantics_version = 1
-platforms = ["macos"]
-name_zh = "隔离来源"
-name_en = "Quarantine origins"
-summary_zh = "Gatekeeper 隔离来源。"
-summary_en = "Gatekeeper quarantine origins."
-
-[[families]]
-id = "DevToolchain"
-content_kind = "Logs"
-scope = "host"
-impact_scope = "individual"
-exploitability = "high_cost"
-semantics_version = 1
-platforms = ["macos"]
-name_zh = "开发工具链"
-name_en = "Developer toolchain"
-summary_zh = "Homebrew、Xcode、容器、包管理器与 IDE 等开发工具链。"
-summary_en = "Developer toolchain such as Homebrew, Xcode, containers, package managers, and IDEs."
-
-[[families]]
 id = "KernelSystem"
 content_kind = "Logs"
 scope = "host"
@@ -361,8 +298,8 @@ semantics_version = 1
 platforms = ["linux", "windows"]
 name_zh = "内核与系统日志"
 name_en = "Kernel & system logs"
-summary_zh = "内核与系统日志，含 OOM killer。"
-summary_en = "Kernel and system logs, including the OOM killer."
+summary_zh = "内核与系统日志（含 panic / OOM killer）；Linux 上为内核日志权威源。"
+summary_en = "Kernel and system logs (including panics / OOM killer); authoritative kernel source on Linux."
 
 [[families]]
 id = "DatabaseService"
@@ -388,10 +325,12 @@ exploitability = "high_cost"
 semantics_version = 1
 # macOS：`smartctl`（Homebrew 的 smartmontools）+ `/var/log/fsck_apfs*`，同样只在 `macos-dev` 包里。
 platforms = ["linux", "macos"]
+# 本面只收**日志**（fsck / RAID / SMART）；容量指标归 HostMetrics（disk capacity），
+# 不要把容量塞进 Logs 面（同一 content_kind 才能合面）。
 name_zh = "存储健康"
 name_en = "Storage health"
-summary_zh = "存储与文件系统健康（fsck / RAID / SMART / 容量）。"
-summary_en = "Storage and filesystem health (fsck / RAID / SMART / capacity)."
+summary_zh = "存储与文件系统健康日志（fsck / RAID / SMART）。"
+summary_en = "Storage and filesystem health logs (fsck / RAID / SMART)."
 
 [[families]]
 id = "ContainerWorkload"
@@ -407,50 +346,6 @@ summary_zh = "容器 stdout（business / gateway / k8s_pod）；同一批流，c
 summary_en = "Container stdout (business / gateway / k8s_pod); one stream, classified downstream by log_type."
 
 [[families]]
-id = "ComputeWorkload"
-content_kind = "Logs"
-scope = "host"
-impact_scope = "organization"
-exploitability = "high_cost"
-semantics_version = 1
-platforms = ["linux"]
-name_zh = "作业与加速卡"
-name_en = "Jobs & accelerators"
-summary_zh = "作业调度（slurm）与加速卡（GPU Xid）。"
-summary_en = "Job schedulers (slurm) and accelerators (GPU Xid)."
-
-[[families]]
-id = "BackupJob"
-content_kind = "Logs"
-scope = "host"
-impact_scope = "organization"
-exploitability = "high_cost"
-semantics_version = 1
-platforms = ["linux"]
-name_zh = "备份作业"
-name_en = "Backup jobs"
-summary_zh = "备份与批处理。"
-summary_en = "Backups and batch jobs."
-
-[[families]]
-id = "NetworkService"
-content_kind = "Logs"
-scope = "service_instance"
-impact_scope = "organization"
-exploitability = "high_cost"
-semantics_version = 1
-platforms = ["linux"]
-name_zh = "网络服务"
-name_en = "Network services"
-summary_zh = "网络服务（NFS / SMB / 防火墙规则）。"
-summary_en = "Network services (NFS / SMB / firewall rules)."
-
-# 流量检测：镜像点的**入侵检测事件**（Suricata `eve.json`）。
-# 为什么不并进 NetworkFirewall：那个面今天是 nft / iptables 的**规则快照**（KB 级、一次一份），
-# 这里是 GB/天级的事件流 —— 容量、保留期、下游消费者三样全反向（详见
-# `wist-agentd/docs/design/suricata-eve-collection.md` §6.1.1）。
-# 面描述的是“数据是什么”（看见了什么网络事件），不是“从哪拿”。
-[[families]]
 id = "TrafficInspection"
 content_kind = "Logs"
 scope = "host"
@@ -458,14 +353,15 @@ impact_scope = "organization"
 exploitability = "high_cost"
 semantics_version = 1
 platforms = ["linux"]
+# 语义面（入侵检测事件），不是产品面；当前唯一 curated 载体是 Suricata `eve.json`。
+# 以后接 Zeek / Snort 等在同一面下加单元，不改面 ID。
 name_zh = "流量检测"
 name_en = "Traffic inspection"
-summary_zh = "镜像流量的入侵检测事件（Suricata eve.json）。"
-summary_en = "Intrusion-detection events from mirrored traffic (Suricata eve.json)."
+summary_zh = "入侵检测事件（当前载体：Suricata eve.json）。"
+summary_en = "Intrusion-detection events (current carrier: Suricata eve.json)."
 
-# 主机流记录：五个网络面各回答一个问题 —— NetworkFirewall「被拦了什么、策略变没变」、
-# NetworkService「服务自己报了什么」、TrafficInspection「IDS 报了哪些告警」、
-# NetworkFlow「和谁、哪个端口、多大量」的**通信事实**（五元组窗口聚合）。
+# 主机流记录：TrafficInspection「IDS 报了哪些告警」，NetworkFlow 回答「和谁、哪个端口、
+# 多大量」的**通信事实**（五元组窗口聚合）；InternalFlow 则是内网关注规则命中的会话级流。
 # 载体是主机侧 tc + eBPF，**不是**云侧 VPC 流日志的等价替代：观测点在网卡，
 # 看不到到达网卡前就被云侧策略丢掉的流量；两个来源不得相加。
 # 详见 `wist-agentd/docs/design/host-ebpf-flow-collection.md`。
@@ -500,36 +396,6 @@ summary_zh = "常驻内网关注规则命中的会话级流记录（五元组/�
 summary_en = "Resident internal-attention sessions (5-tuple, timing, counters, and rule id)."
 
 # ── macOS ─────────────────────────────────────────────────────────
-
-[[units]]
-unit_id = "mac-login-session"
-family = "LoginSession"
-origin = "curated"
-capability = "collect_logs"
-platform = "macos"
-match = ""
-rule_ref = ""
-requires_privilege = "root"
-status = "draft"
-
-[[units.sources]]
-kind = "Exporter"
-target = "last,lastb"
-
-[[units]]
-unit_id = "mac-privilege-exec"
-family = "PrivilegeExecution"
-origin = "curated"
-capability = "collect_logs"
-platform = "macos"
-match = ""
-rule_ref = ""
-requires_privilege = "root"
-status = "draft"
-
-[[units.sources]]
-kind = "Exporter"
-target = "praudit(/var/audit)"
 
 [[units]]
 unit_id = "mac-software-change"
@@ -570,80 +436,6 @@ kind = "FileGlob"
 target = "/var/log/com.apple.xpc.launchd/launchd.log"
 
 [[units]]
-unit_id = "mac-crash-panic"
-family = "CrashPanic"
-origin = "curated"
-capability = "collect_logs"
-platform = "macos"
-match = ""
-rule_ref = "mac-drafts/crash-panic"
-requires_privilege = "fda"
-# 仍 draft：**事件型** —— 每个文件是一条独立事件（不是同一文件的历史），所以要通配展开，
-# 而且要“运行中新发现的文件**从头上**”（glossary §9.12 `discovered_file_position`，未实现）。
-# （另：实测本机 /Library/Logs/DiagnosticReports 下 0 个文件。）
-status = "draft"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/Library/Logs/DiagnosticReports/*.ips"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/Library/Logs/DiagnosticReports/*.panic"
-
-[[units]]
-unit_id = "mac-network-wifi"
-family = "NetworkFirewall"
-origin = "curated"
-capability = "collect_logs"
-platform = "macos"
-match = ""
-rule_ref = ""
-requires_privilege = "root"
-# 单文件轮转：写**显式路径**。**不要写 `wifi.log*`** —— 通配虽然已经可执行（W1），
-# 但会把轮转产物（`wifi.log.0`、`wifi.log.*.bz2`）当成独立采集对象，而它们是历史。
-# 采集端按 inode 跟轮转：改名后只把尾巴读完，再跟新主文件。
-status = "active"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/wifi.log"
-
-[[units.sources]]
-kind = "UnifiedLogPredicate"
-target = "com.apple.alf"
-
-[[units]]
-unit_id = "mac-privacy-tcc"
-family = "PrivacyTcc"
-origin = "curated"
-capability = "collect_logs"
-platform = "macos"
-match = ""
-rule_ref = ""
-requires_privilege = "fda"
-status = "draft"
-
-[[units.sources]]
-kind = "Exporter"
-target = "sqlite-snapshot(TCC.db)"
-
-[[units]]
-unit_id = "mac-gatekeeper"
-family = "GatekeeperQuarantine"
-origin = "curated"
-capability = "collect_logs"
-platform = "macos"
-match = ""
-rule_ref = ""
-requires_privilege = "root"
-status = "draft"
-
-[[units.sources]]
-kind = "UnifiedLogPredicate"
-target = "syspolicyd"
-
-[[units]]
 unit_id = "mac-reboot-power"
 family = "RebootPower"
 origin = "curated"
@@ -659,52 +451,6 @@ status = "active"
 kind = "FileGlob"
 target = "/var/log/shutdown_monitor.log"
 
-[[units]]
-unit_id = "mac-misc-system"
-family = "MiscSystem"
-origin = "curated"
-capability = "collect_logs"
-platform = "macos"
-match = ""
-rule_ref = ""
-requires_privilege = "root"
-# 仍 draft：**目录型**（三条来源分别是“多个独立文件”，`cups/*` / `apache2/*` 下还各自轮转）。
-# 一条显式路径表达不了，得先定“目录 + 过滤”的写法（何况 `fsck_apfs*` 其实是两个不同文件：
-# `fsck_apfs.log` 与 `fsck_apfs_error.log`，不是轮转）。
-status = "draft"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/fsck_apfs*"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/cups/*"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/apache2/*"
-
-[[units]]
-unit_id = "mac-dev-toolchain"
-family = "DevToolchain"
-origin = "curated"
-capability = "collect_logs"
-platform = "macos"
-match = "installed:homebrew|xcode|orbstack"
-rule_ref = ""
-requires_privilege = "none"
-# 仍 draft：**目录型** + `~` 相对路径，两样都还没实现。
-# 而且系统级（root）跑起来的 agentd，「~」指的是 root 的家目录，不是登录用户那个。
-status = "draft"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "~/Library/Logs/Homebrew/*"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "~/Library/Developer/Xcode/DerivedData/*/Logs/*"
 
 [[units]]
 unit_id = "mac-host-metrics"
@@ -897,6 +643,11 @@ target = "/var/log/dnf.log"
 kind = "FileGlob"
 target = "/var/log/yum.log"
 
+# alternatives 变更记录（update-alternatives 的切换历史）——原 `MiscSystem` 拆归到此。
+[[units.sources]]
+kind = "FileGlob"
+target = "/var/log/alternatives.log"
+
 [[units]]
 unit_id = "linux-service-lifecycle"
 family = "ServiceLifecycle"
@@ -922,8 +673,10 @@ platform = "linux"
 match = ""
 rule_ref = ""
 requires_privilege = "root"
-# 采集就绪：`dmesg:panic` 是已知导出器；coredump 那两条是**单层 glob**（W1 起可执行）。
-# 旧 agent 上靠 D7/G1 的能力裁剪（`file_inputs:glob`）在派活时裁掉这两条来源，
+# 只收**应用崩溃现场**：coredump / apport crash dump。
+# 内核 panic 归 `KernelSystem`（systemd 上 journalctl-kernel 是权威源）；
+# 非 systemd 主机由下面的 `linux-crash-panic-dmesg` 单元走 dmesg 兜底，单源不重复。
+# coredump 两条来源是单层 glob（W1 起可执行）；旧 agent 上由能力裁剪掉，
 # 不会把整份 spec 发下去换 `unsupported`（§6.6 G1）。
 status = "active"
 
@@ -935,29 +688,22 @@ target = "/var/lib/systemd/coredump/*"
 kind = "FileGlob"
 target = "/var/crash/*"
 
-[[units.sources]]
-kind = "Exporter"
-target = "dmesg:panic"
-
 [[units]]
-unit_id = "linux-network-firewall"
-family = "NetworkFirewall"
+unit_id = "linux-crash-panic-dmesg"
+family = "CrashPanic"
 origin = "curated"
 capability = "collect_logs"
 platform = "linux"
-match = ""
+# 非 systemd 主机没有 journald 内核流：内核 panic 只在这里用 dmesg 兜底。
+# systemd 主机（/run/systemd/journal 存在）由 KernelSystem 独占，避免同一批内核 panic 双采。
+match = "not_path_exists:/run/systemd/journal"
 rule_ref = ""
 requires_privilege = "root"
-# 采集就绪：`nft-ruleset` / `iptables-save` 都是已知导出器（规则快照）。
 status = "active"
 
 [[units.sources]]
 kind = "Exporter"
-target = "nft-ruleset"
-
-[[units.sources]]
-kind = "Exporter"
-target = "iptables-save"
+target = "dmesg:panic"
 
 [[units]]
 unit_id = "linux-reboot-power"
@@ -969,6 +715,8 @@ match = ""
 rule_ref = ""
 requires_privilege = "root"
 # 采集就绪：`journalctl-shutdown` / `last-reboot` 都是已知导出器。
+# 只收关机/重启事件本身；正常重启还是崩溃重启结合 KernelSystem / CrashPanic 对齐看，
+# 不在这里复制内核日志。
 status = "active"
 
 [[units.sources]]
@@ -979,24 +727,6 @@ target = "journalctl-shutdown"
 kind = "Exporter"
 target = "last-reboot"
 
-[[units]]
-unit_id = "linux-misc-system"
-family = "MiscSystem"
-origin = "curated"
-capability = "collect_logs"
-platform = "linux"
-match = ""
-rule_ref = ""
-requires_privilege = "root"
-status = "draft"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/cron"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/alternatives.log"
 
 [[units]]
 unit_id = "linux-kernel-system"
@@ -1204,67 +934,6 @@ kind = "FileGlob"
 # `*-json.log*` 覆盖 docker 自己的轮转产物（设了 `max-size` 时会转成 `-json.log.1`）。
 # 多层 glob（容器 id 是目录名）读取器本来就支持：按固定前缀逐层 `read_dir`。
 target = "/var/lib/docker/containers/*/*-json.log*"
-
-[[units]]
-unit_id = "linux-compute-workload"
-family = "ComputeWorkload"
-origin = "curated"
-capability = "collect_logs"
-platform = "linux"
-match = "installed:slurm|kubelet"
-rule_ref = ""
-requires_privilege = "root"
-status = "draft"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/slurm/*"
-
-# 容器 stdout **不在这里**：它由 `linux-container-stdout` 采（同一批流只读一次）。
-# 旧写法 `/var/log/pods/*` 会在每次轮转 / 容器重启时丢掉尾巴（`0.log` / `1.log` 歧义，
-# 且轮转产物与活文件同目录），也跟另一条 active 单元重复 —— 见 linux-server-log-coverage-plan D4 / G5。
-
-[[units.sources]]
-kind = "Exporter"
-target = "dmesg:nvidia-xid"
-
-[[units]]
-unit_id = "linux-backup-job"
-family = "BackupJob"
-origin = "curated"
-capability = "collect_logs"
-platform = "linux"
-match = "installed:borg|restic|rsync"
-rule_ref = ""
-requires_privilege = "root"
-status = "draft"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/borg/*"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/restic/*"
-
-[[units]]
-unit_id = "linux-network-service"
-family = "NetworkService"
-origin = "curated"
-capability = "collect_logs"
-platform = "linux"
-match = ""
-rule_ref = ""
-requires_privilege = "root"
-status = "draft"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/nginx/*"
-
-[[units.sources]]
-kind = "FileGlob"
-target = "/var/log/samba/*"
 
 [[units]]
 unit_id = "linux-suricata-eve"

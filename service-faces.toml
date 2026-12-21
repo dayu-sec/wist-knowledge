@@ -13,7 +13,7 @@
 # 在消费方派生，不写进本表。
 
 schema_version = 1
-catalog_version = 44
+catalog_version = 45
 
 [service_types.postgres]
 log_faces = ["DatabaseService"]

@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 44
+catalog_version = 45
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -1386,6 +1386,7 @@ platform = "windows"
 match = ""
 rule_ref = ""
 requires_privilege = "root"
+max_agentd_version = "0.75.0"
 status = "active"
 
 [[units.sources]]
@@ -1401,6 +1402,7 @@ platform = "windows"
 match = ""
 rule_ref = ""
 requires_privilege = "root"
+max_agentd_version = "0.75.0"
 status = "active"
 
 [[units.sources]]
@@ -1419,11 +1421,123 @@ platform = "windows"
 match = ""
 rule_ref = ""
 requires_privilege = "root"
+max_agentd_version = "0.75.0"
 status = "active"
 
 [[units.sources]]
 kind = "Exporter"
 target = "win-evtx-channel:Security"
+
+# ── Windows Server 的安全审计日志：按内容面拆单元，不按 Security 通道建一个大杂烩。
+# 旧的全量单元只保留给 ≤0.75 的 agent；新 agent 走下面按面拆分的过滤单元。
+
+[[units]]
+unit_id = "windows-evtlog-logon"
+family = "LoginSession"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Security"
+event_filter = { include_event_ids = [4624, 4625, 4634, 4648, 4672] }
+
+[[units]]
+unit_id = "windows-evtlog-identity-audit"
+family = "PrivilegeExecution"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Security"
+event_filter = { include_event_ids = [4720, 4722, 4724, 4725, 4726, 4728, 4732, 4735, 4756, 4719, 1102] }
+
+[[units]]
+unit_id = "windows-evtlog-service"
+family = "ServiceLifecycle"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:System"
+event_filter = { include_event_ids = [7045] }
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Security"
+event_filter = { include_event_ids = [4697, 4698, 4702] }
+
+[[units]]
+unit_id = "windows-evtlog-powershell"
+family = "PrivilegeExecution"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Microsoft-Windows-PowerShell/Operational"
+event_filter = { include_event_ids = [4104] }
+
+# P1（可配置，不在基线）：RDP 会话事件 + 未安装 Sysmon 时的原生进程创建。
+[[units]]
+unit_id = "windows-evtlog-rdp"
+family = "LoginSession"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Microsoft-Windows-TerminalServices-LocalSessionManager/Operational"
+event_filter = { include_event_ids = [21, 22, 24, 25] }
+
+[[units]]
+unit_id = "windows-evtlog-process"
+family = "PrivilegeExecution"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Security"
+event_filter = { include_event_ids = [4688] }
 
 # Sysmon：桌面安全日志的主源（进程创建 / 网络连接 / 镜像加载 / 注册表改动）。
 #

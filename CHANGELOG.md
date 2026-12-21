@@ -5,6 +5,27 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.26.0] - 2026-12-21
+
+**Windows 安全审计事件：按内容面拆分的过滤单元。**
+
+### 新增
+
+- `windows-evtlog-logon` / `windows-evtlog-identity-audit` / `windows-evtlog-service` /
+  `windows-evtlog-powershell`：按 family 拆分，来源带 Event ID 白名单；
+- P1 feature 包 `windows-security-extra`：`windows-evtlog-rdp`（RDP 会话）与
+  `windows-evtlog-process`（4688 原生进程创建）；
+- `windows-base` / `windows-server` 模板接入上述 P0 单元。
+
+### 变更
+
+- 旧全量 `windows-evtlog-system` / `windows-evtlog-application` /
+  `windows-evtlog-security` 标 `max_agentd_version = "0.75.0"`，只保留给旧 agent；
+- 新单元标 `min_agentd_version = "0.76.0"`；
+- `catalog_version` / `packs` / `templates` / `sensitivity-policy` / `service-faces`
+  全部 44 → 45；Windows 模板版本 3 → 4；包版本 0.26.0；
+- 要求网关 `>=0.95.0`（来源 `event_filter` 与 `max_agentd_version` 支持）。
+
 ## [0.25.0] - 2026-12-21
 
 **Windows 主机指标：新增单元 `windows-host-metrics`（接入 `windows-base` 基线）。**

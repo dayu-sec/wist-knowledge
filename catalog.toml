@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 43
+catalog_version = 44
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -1343,6 +1343,30 @@ target = "15s"
 [[units.sources]]
 kind = "ContainerMetrics"
 target = "auto"
+
+# ── Windows Server v1：主机指标（逐核 CPU 累计秒 / 内存 / 卷容量 / 开机时长）──────────
+#
+# 与 `linux-host-metrics` 同一口径（`MetricInterval` 15s、`rule_ref = agent_uplink`）。
+# Windows 上：内存与开机时长走 `sysinfo`，卷容量走 `GetDiskFreeSpaceExW`，逐核 CPU 走
+# `NtQuerySystemInformation(SystemProcessorPerformanceInformation)`（user / system / idle）。
+# 负载均值（load average）不是 Windows 内核概念，`system_load_average_*` 在 Windows 上不产出。
+[[units]]
+unit_id = "windows-host-metrics"
+family = "HostMetrics"
+origin = "curated"
+capability = "collect_metrics"
+platform = "windows"
+match = ""
+rule_ref = "agent_uplink"
+requires_privilege = "none"
+# Windows 逐核 CPU 累计时间从 0.75.0 才开始采；旧版（≤0.74）收到单元只能报内存/卷容量
+# 而 CPU 恒空——宁可不派，不要出一份“半套指标”。
+min_agentd_version = "0.75.0"
+status = "active"
+
+[[units.sources]]
+kind = "MetricInterval"
+target = "15s"
 
 # ── Windows Server v1：事件日志（EvtApi 进程内导出器）──────────────────────
 #

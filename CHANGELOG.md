@@ -5,6 +5,28 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.25.0] - 2026-12-21
+
+**Windows 主机指标：新增单元 `windows-host-metrics`（接入 `windows-base` 基线）。**
+
+### 新增
+
+- `catalog.toml`：新单元 `windows-host-metrics`（family `HostMetrics`、`capability = collect_metrics`、
+  `platform = windows`、`origin = curated`、`rule_ref = agent_uplink`、`requires_privilege = none`、
+  `min_agentd_version = "0.75.0"`，来源 `kind = "MetricInterval"` / `target = "15s"`）。
+- `packs.toml`：`windows-base` 的 `families` 增 `HostMetrics`、`unit_refs` 增 `windows-host-metrics`。
+
+### 变更（catalog_version 43 → 44）
+
+- 12 个 pack、3 个 template、`sensitivity-policy.toml`、`service-faces.toml` 的 `catalog_version` 全部 44；
+- `templates.toml` 三个模板 `template_version` 各 +1（macos 24→25、linux-host 22→23、windows-server 2→3）。
+
+### 兼容 / 升级顺序
+
+- `compat.json`：`requires.wist-gateway >=0.94.0`（页面展示 CPU 使用率需要网关的 `cpu_usage_percent`）；
+  单元自身 `min_agentd_version = "0.75.0"`（`wist-agentd` 0.75.0 起才有 Windows 逐核 CPU）。
+- 顺序：网关 0.94.0 → 本包 → `wist-agentd` 0.75.0（agentd 未到位时单元标 `agent_too_old`，不下发）。
+
 ## [0.24.0] - 2026-12-20
 
 **Windows 网络流：Sysmon 连接事件单元（`windows-sysmon-flow`）+ `NetworkFlow` 面加 Windows。**

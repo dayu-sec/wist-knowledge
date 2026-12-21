@@ -13,7 +13,7 @@
 # 下面数值是**初始基线**，由数据面/证据服务联合评审后冻结。
 
 schema_version = 1
-catalog_version = 43
+catalog_version = 44
 
 # 3×3：impact_scope × exploitability → policy_tier
 [severity.shared]

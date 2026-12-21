@@ -24,7 +24,8 @@
   `windows-evtlog-security` 标 `max_agentd_version = "0.75.0"`，只保留给旧 agent；
 - 新单元标 `min_agentd_version = "0.76.0"`；
 - `catalog_version` / `packs` / `templates` / `sensitivity-policy` / `service-faces`
-  全部 44 → 45；Windows 模板版本 3 → 4；包版本 0.26.0；
+  全部 44 → 45；三个模板 `template_version` 各 +1（macos 25→26、linux-host 23→24、
+  windows-server 3→4）；包版本 0.26.0；
 - 要求网关 `>=0.95.0`（来源 `event_filter` 与 `max_agentd_version` 支持）。
 
 ## [0.25.0] - 2026-12-21

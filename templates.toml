@@ -37,7 +37,7 @@ platform = "macos"
 pack_refs = ["macos-base", "macos-dev"]
 catalog_version = 45
 # 23：catalog 41 → 42（采集面文案收窄 + Linux 非 systemd panic dmesg 兜底单元）。
-template_version = 25
+template_version = 26
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-08T00:00:00Z"
@@ -61,7 +61,7 @@ platform = "linux"
 pack_refs = ["linux-base", "linux-datastore", "linux-messaging", "linux-process-metrics", "linux-container-metrics", "linux-ids", "linux-flow", "linux-internal-flow"]
 catalog_version = 45
 # 21：catalog 41 → 42（`linux-base` 增加非 systemd 的 `linux-crash-panic-dmesg` 兜底单元）。
-template_version = 23
+template_version = 24
 status = "draft"
 curated_by = "platform-maintenance"
 curated_at = "2026-12-08T00:00:00Z"

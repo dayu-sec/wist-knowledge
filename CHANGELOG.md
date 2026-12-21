@@ -14,7 +14,8 @@
 - `windows-evtlog-logon` / `windows-evtlog-identity-audit` / `windows-evtlog-service` /
   `windows-evtlog-powershell`：按 family 拆分，来源带 Event ID 白名单；
 - P1 feature 包 `windows-security-extra`：`windows-evtlog-rdp`（RDP 会话）与
-  `windows-evtlog-process`（4688 原生进程创建）；
+  `windows-evtlog-process`（4688 原生进程创建）；两者保持 `status = "draft"`，
+  自动展开不选，通过手写 spec 显式开启；
 - `windows-base` / `windows-server` 模板接入上述 P0 单元。
 
 ### 变更

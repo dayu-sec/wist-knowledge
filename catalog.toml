@@ -1504,7 +1504,9 @@ kind = "Exporter"
 target = "win-evtx-channel:Microsoft-Windows-PowerShell/Operational"
 event_filter = { include_event_ids = [4104] }
 
-# P1（可配置，不在基线）：RDP 会话事件 + 未安装 Sysmon 时的原生进程创建。
+# P1（手动 spec 才启用；不进基线）：RDP 会话事件 + 未安装 Sysmon 时的原生进程创建。
+# **draft 不是“没写完”**，而是这里的开关：自动展开会跳过 draft，管理员可在常驻工作
+# 的手写 spec 里显式点名这两个 unit；否则它们和基线同面，会被自动基线一起选中。
 [[units]]
 unit_id = "windows-evtlog-rdp"
 family = "LoginSession"
@@ -1515,7 +1517,7 @@ match = ""
 rule_ref = ""
 requires_privilege = "root"
 min_agentd_version = "0.76.0"
-status = "active"
+status = "draft"
 
 [[units.sources]]
 kind = "Exporter"
@@ -1532,7 +1534,7 @@ match = ""
 rule_ref = ""
 requires_privilege = "root"
 min_agentd_version = "0.76.0"
-status = "active"
+status = "draft"
 
 [[units.sources]]
 kind = "Exporter"

@@ -274,6 +274,7 @@ curated_by = "platform-maintenance"
 curated_at = "2026-12-20T00:00:00Z"
 
 # Windows 安全日志 P1（可配置、不进基线）：RDP 会话事件与 4688 原生进程创建。
+# 两个单元保持 draft，自动展开不会选；管理员用手写 spec 显式点名才会启用。
 # 4688 与 Sysmon Event 1 互斥的判断后续做成显式配置；这里只提供可选单元。
 [[pack]]
 pack_id = "windows-security-extra"

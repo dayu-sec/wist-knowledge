@@ -35,8 +35,16 @@ VERSION=""
 DRY_RUN=0
 ALLOW_DRAFT=0
 
-# 包内容 = 六份策展数据（**白名单**，不是 `*`：目录里以后多出别的东西不该被顺手打进制品）。
-KNOWLEDGE_FILES=(catalog.toml packs.toml templates.toml purpose-rules.toml aspect-policies.toml sensitivity-policy.toml service-faces.toml exporters.toml)
+# 包内容 = 注册表声明的策展数据（**白名单**，不是 `*`：目录里以后多出别的东西不该被顺手打进制品）。
+# 清单在 `scripts/tables.py`（单一来源：打包 / manifest 版本键 / 内容版本单调性 / CI 都从这里派生）。
+KNOWLEDGE_FILES=()
+while IFS= read -r name; do
+  [[ -n "${name}" ]] && KNOWLEDGE_FILES+=("${name}")
+done < <(python3 "${ROOT}/scripts/tables.py" --package-files)
+if [[ "${#KNOWLEDGE_FILES[@]}" -eq 0 ]]; then
+  echo "读取 scripts/tables.py 的 PACKAGE_FILES 失败（得到空清单）" >&2
+  exit 2
+fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -146,7 +154,7 @@ fi
 
 # manifest.json：让包**自描述**（导入侧不必先解包就知道是哪一版、有没有被改过）。
 # 只记录文件里**已经声明**的版本，不替它们发明版本号；`files` 在 manifest 自己写盘前算，
-# 所以它列的是五份数据（manifest 自己不自我摘要）。
+# 所以 manifest 自己不在 `files` 里（不自指摘要）。版本键清单来自 `scripts/tables.py`。
 python3 - "${ROOT}" "${DEST}" "${VERSION}" "${MATURITY}" "${ALLOW_DRAFT}" <<'PY'
 import hashlib, json, pathlib, re, subprocess, sys
 from datetime import datetime, timezone
@@ -156,6 +164,8 @@ dest = pathlib.Path(sys.argv[2])
 version = sys.argv[3]
 maturity = sys.argv[4]
 allow_draft = sys.argv[5] == "1"
+sys.path.insert(0, str(root / "scripts"))
+import tables  # noqa: E402
 
 
 def read(name):
@@ -163,31 +173,38 @@ def read(name):
 
 
 def top_level(text, key):
-    """顶层 `key = <数字>`：取第一条（子条目里重名的靠前不算，见各文件头部的约定）。"""
-    match = re.search(rf"(?m)^{key}\s*=\s*(\d+)\s*$", text)
-    return int(match.group(1)) if match else None
+    """顶层 `key = <数字>`：只认第一个 `[...]` / `[[...]]` 之前的行。"""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("["):
+            break
+        match = re.match(rf"^{re.escape(key)}\s*=\s*(\d+)\s*$", line.strip())
+        if match:
+            return int(match.group(1))
+    return None
 
 
 def all_values(text, key):
     return sorted({int(value) for value in re.findall(rf"(?m)^{key}\s*=\s*(\d+)\s*$", text)})
 
-
-content_versions = {}
 catalog_version = top_level(read("catalog.toml"), "catalog_version")
-if catalog_version is not None:
-    content_versions["catalog_version"] = catalog_version
-template_versions = all_values(read("templates.toml"), "template_version")
-if template_versions:
-    content_versions["template_version"] = template_versions
-policy_version = top_level(read("aspect-policies.toml"), "policy_version")
-if policy_version is not None:
-    content_versions["policy_version"] = policy_version
-purpose_version = top_level(read("purpose-rules.toml"), "purpose_version")
-if purpose_version is not None:
-    content_versions["purpose_version"] = purpose_version
-exporters_version = top_level(read("exporters.toml"), "exporters_version")
-if exporters_version is not None:
-    content_versions["exporters_version"] = exporters_version
+content_versions = {}
+for table in tables.MANIFEST_TABLES:
+    text = read(table.file)
+    if table.version_mode == "list":
+        values = all_values(text, table.version_key)
+        if values:
+            content_versions[table.version_key] = values
+    else:
+        value = top_level(text, table.version_key)
+        if value is not None:
+            content_versions[table.version_key] = value
+
+# 顶层版本键必须与注册表一致（防止注册表/文案/文件字段漂移）。
+for table in tables.AGENT_TABLES:
+    if table.version_key not in content_versions:
+        print(f"::error::{table.file} 缺顶层版本键 {table.version_key}", file=sys.stderr)
+        sys.exit(2)
 
 try:
     commit = subprocess.run(

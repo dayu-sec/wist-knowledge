@@ -5,6 +5,37 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [0.27.0] - 2026-12-29
+
+### 新增
+
+- `server-software.toml`：**服务器软件白名单**（`server_software_version = 2`），
+  分类（database / web / messaging / runtime / monitoring / security / remote_access /
+  virtualization / backup / mail_collab / directory / finance_erp / office_oa）与 `exclude`
+  排除项；含国产商业软件（金蝶 / 用友 / 浪潮 / 远光 / 鼎捷 / 泛微 / 致远 / 蓝凌 / 达梦 /
+  人大金仓 / 神通 / 南大通用 / 东方通 / 中创 / 奇安信 / 深信服 / 启明星辰 等）。
+  含 Linux 包名别名（`mssql` / `dameng` / `dm8`）；Linux agentd 匹配前会去包名词尾数字
+  （`apache2` / `php8.2` / `kingbase8` 均可命中），上报保留原始包名。
+- 网关新增 `POST /api/v1/agent/knowledge-tables:poll` 统一下发三张 agent 模式表
+  （`server-software.toml` / `security-libraries.toml` / `governed-software.toml`）；
+  agentd 一次拉取、逐表落盘并内置最小集兜底。
+- `security-libraries.toml`：**安全相关共享库白名单**（`security_libraries_version = 1`），
+  crypto / ssh / network / compression / xml / database / auth / image / regex 九类库族前缀；
+  agentd 用于 Linux `package` 的 `kind = library` 明细筛选（替代原
+  `discovery/library.rs::WHITELIST` 代码常量）。
+- `governed-software.toml`：**治理软件分类规则**（`governed_software_version = 1`），
+  agent / middleware / runtime 三类有序 pattern；agentd 用于 `governed_software[]`
+  类别判定（替代原 `discovery/governed.rs::RULES` 代码常量）。
+
+### 变更
+
+- 新增内容注册表 `scripts/tables.py`（文件 / 版本键 / 打包清单 / agent 表）/单一来源，
+  `package.sh`、`check_content_versions.py`、CI 与新增的 `scripts/check_tables.py`
+  （TOML + agent 表结构校验，PR 阶段即拦）都从它派生；新增 `scripts/test_tables.py`
+  自检脚本（注册表覆盖 / 表结构 / 内容版本单调性 / CLI 拒坏表）。
+- 修正 `check_content_versions.py` 对 `templates` 列表版本的判定：最大值不变但新增模板
+  （旧版本全保留）现在正确放行；旧值被更低的数替换/最大值下降仍拒。
+
 ## [0.26.0] - 2026-12-21
 
 **Windows 安全审计事件：按内容面拆分的过滤单元。**

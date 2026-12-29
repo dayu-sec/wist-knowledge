@@ -1,0 +1,299 @@
+# 服务器软件白名单 —— 内容数据
+#
+# ## 为什么在知识库，而不在 agentd 里
+#
+# 哪些软件算「服务器上的软件」是**策展结论**（客户装金蝶/用友/达梦/奇安信也要算），
+# 不是实现细节。写死在 agentd 里就意味着每加一家国产厂商就要发一版 root 守护进程。
+#
+# ## 谁在用
+#
+# 1. Windows `package` 发现面的明细筛选（`wist-agentd` `discovery/package.rs`）：
+#    Uninstall 注册表 + Appx 动辄几百上千条，绝大多数是桌面应用与系统组件；只保留
+#    名字命中本表 `[[category]].patterns` 的条目（`os` / `os_update` 补丁证据始终保留）。
+# 2. Linux `package` 发现面的已装软件明细筛选（`discovery/package_linux.rs`：`dpkg-query` /
+#    `rpm -qa` 全量包清单同样经本表过滤；匹配前包名会去掉词尾数字，`apache2` / `php8.2` /
+#    `kingbase8` 能命中 `apache` / `php` / `kingbase`，上报保留原始包名）。
+# 3. 后续治理软件白名单也可以复用这份表。
+#
+# ## 匹配规则（agentd 侧实现，与 `governed-software.toml` 同一种策展方式）
+#
+# * 大小写不敏感；
+# * 含空格/符号/中文的 pattern 按**子串**匹配（`sql server` / `node.js` / `达梦`）；
+# * 纯 ASCII 单词按**词元/词边界**匹配（`redis` / `iis`），避免 `java` 误中 `JavaScript`；
+# * 先查 `exclude`（客户端/开发工具，命中即丢弃），再查 `[[category]]`。
+#
+# ## 网关装载时会校验（校验不过整份拒载，agentd 回落内置最小集）
+#
+# * `server_software_version >= 1`；
+# * `category.id` 非空且不重复；`patterns` 非空、去空白后非空、长度 <= 64；
+# * `exclude` 同 pattern 约束；全表 pattern 总数 <= 2048（防止把整份软件清单塞进下发报文）。
+#
+# ## agentd 拿不到怎么办
+#
+# 旧网关（404）/ 网络失败 / 响应坏 → 沿用上一份已落盘的策略；从未拿到过 → 用代码内置的
+# 最小集（`control::server_software::builtin`），保证采集不因知识库缺失停摆。
+
+server_software_version = 2
+published_at = "2026-12-29T00:00:00Z"
+
+# 名字命中白名单、但属于客户端/开发工具（不是服务器软件）的排除项。
+exclude = [
+  "management studio",
+  "sql server data tools",
+  "report builder",
+  "sql server migration assistant",
+  "visual studio",
+  "sap gui",
+  "sap logon",
+]
+
+[[category]]
+id = "database"
+patterns = [
+  "postgresql",
+  "postgres",
+  "mysql",
+  "mariadb",
+  "sql server",
+  "sqlserver",
+  "mssql",
+  "oracle",
+  "mongodb",
+  "redis",
+  "memcached",
+  "clickhouse",
+  "elasticsearch",
+  "opensearch",
+  "cassandra",
+  "couchbase",
+  "influxdb",
+  "neo4j",
+  "tidb",
+  "kingbase",
+  "oceanbase",
+  "shentong",
+  "gbase",
+  "uxdb",
+  "达梦",
+  "dameng",
+  "dm8",
+  "人大金仓",
+  "瀚高",
+  "神通数据库",
+  "南大通用",
+  "优炫数据库",
+]
+
+[[category]]
+id = "web"
+patterns = [
+  "internet information services",
+  "iis",
+  "nginx",
+  "apache",
+  "httpd",
+  "tomcat",
+  "jetty",
+  "wildfly",
+  "jboss",
+  "weblogic",
+  "websphere",
+  "glassfish",
+  "haproxy",
+  "traefik",
+  "caddy",
+  "envoy",
+  "varnish",
+  "lighttpd",
+  "openresty",
+  "tongweb",
+  "tongtech",
+  "inforsuite",
+  "宝兰德",
+  "东方通",
+  "中创",
+]
+
+[[category]]
+id = "messaging"
+patterns = [
+  "kafka",
+  "rabbitmq",
+  "activemq",
+  "zookeeper",
+  "nacos",
+  "rocketmq",
+  "pulsar",
+  "emqx",
+  "mosquitto",
+  "consul",
+  "etcd",
+]
+
+[[category]]
+id = "runtime"
+patterns = [
+  "jdk",
+  "jre",
+  "java",
+  "openjdk",
+  "temurin",
+  "adoptium",
+  "python",
+  "node.js",
+  "nodejs",
+  "dotnet",
+  "net runtime",
+  "net core",
+  "net sdk",
+  "php",
+  "ruby",
+  "erlang",
+  "golang",
+]
+
+[[category]]
+id = "monitoring"
+patterns = [
+  "telegraf",
+  "filebeat",
+  "metricbeat",
+  "heartbeat",
+  "winlogbeat",
+  "fluent-bit",
+  "fluentd",
+  "logstash",
+  "prometheus",
+  "grafana",
+  "zabbix",
+  "datadog",
+  "splunk",
+  "elastic agent",
+  "new relic",
+  "nagios",
+  "collectd",
+  "victoriametrics",
+  "opentelemetry",
+  "kibana",
+]
+
+[[category]]
+id = "security"
+patterns = [
+  "defender",
+  "crowdstrike",
+  "sentinelone",
+  "symantec",
+  "mcafee",
+  "eset",
+  "kaspersky",
+  "trend micro",
+  "sophos",
+  "bitdefender",
+  "cortex xdr",
+  "qianxin",
+  "venustech",
+  "topsec",
+  "sangfor",
+  "nsfocus",
+  "dbappsecurity",
+  "asiainfo",
+  "奇安信",
+  "启明星辰",
+  "天融信",
+  "深信服",
+  "绿盟",
+  "安恒",
+  "亚信",
+]
+
+[[category]]
+id = "remote_access"
+patterns = [
+  "openssh",
+  "openvpn",
+  "wireguard",
+  "tailscale",
+  "zerotier",
+  "anyconnect",
+  "globalprotect",
+]
+
+[[category]]
+id = "virtualization"
+patterns = [
+  "docker",
+  "containerd",
+  "podman",
+  "vmware",
+  "hyper-v",
+  "virtualbox",
+  "qemu",
+]
+
+[[category]]
+id = "backup"
+patterns = [
+  "veeam",
+  "commvault",
+  "acronis",
+  "backup exec",
+  "netbackup",
+  "bacula",
+]
+
+[[category]]
+id = "mail_collab"
+patterns = [
+  "exchange server",
+  "sharepoint",
+  "hmailserver",
+  "postfix",
+  "dovecot",
+  "exim",
+  "sendmail",
+  "coremail",
+  "eyou",
+  "亿邮",
+]
+
+[[category]]
+id = "directory"
+patterns = ["active directory", "domain services", "domain controller"]
+
+# 财务 / ERP / 商业管理软件（国产为主，也包含 SAP / Infor 这类在华部署的商用产品）。
+[[category]]
+id = "finance_erp"
+patterns = [
+  "kingdee",
+  "yonyou",
+  "ufida",
+  "inspur",
+  "digiwin",
+  "yuanguang",
+  "sap",
+  "infor",
+  "jd edwards",
+  "金蝶",
+  "用友",
+  "浪潮",
+  "远光",
+  "鼎捷",
+  "新中大",
+  "金算盘",
+]
+
+# 国内 OA / 协同办公服务端（跑在服务器上的办公系统）。
+[[category]]
+id = "office_oa"
+patterns = [
+  "weaver",
+  "seeyon",
+  "landray",
+  "tongda oa",
+  "泛微",
+  "致远",
+  "蓝凌",
+  "通达oa",
+  "通达办公",
+]

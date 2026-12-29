@@ -1,6 +1,6 @@
 {
   "component": "wist-knowledge",
-  "version": "0.26.0",
+  "version": "0.27.0",
   "requires": {
     "wist-gateway": ">=0.95.0"
   },

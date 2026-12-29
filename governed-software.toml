@@ -1,0 +1,89 @@
+# 治理软件分类规则 —— 内容数据
+#
+# ## 为什么在知识库，而不在 agentd 里
+#
+# 「哪些部署位算治理软件、它属于哪一类（采集器 / 中间件 / 运行时）」是**策展结论**，
+# 不是实现细节。写死在 agentd 里意味着每加一家产品 / 一个服务端进程名都要发一版
+# root 守护进程。
+#
+# ## 谁在用
+#
+# 治理软件清单（`wist-agentd` `discovery/governed.rs` → DSNAP 的 `governed_software[]`）：
+# 可执行 basename / unit 名 / 包名 / 镜像名 / JVM 主类命中本表则进清单并打上对应 role。
+# 另有 `exposed_service` 角色由「对外监听」事实推导，不在这张表里。
+#
+# ## 匹配规则（agentd 侧实现）
+#
+# * 大小写不敏感；
+# * 在候选串里做**子串**匹配（capability 名来自 basename / unit / package / image / JVM 主类）；
+# * **分类顺序有意义**：`agent` 必须在最前面，否则 `node_exporter` 会先命中 `runtime` 的 `node`；
+# * `patterns` 只放小写子串，不要放完整路径（路径里的目录名会误伤，如 `/opt/postgres-backup/runner`）。
+#
+# ## 网关装载时会校验（校验不过整份拒载，agentd 回落内置最小集）
+#
+# * `governed_software_version >= 1`；
+# * `category.id` 非空且不重复；`patterns` 非空、去空白后非空、长度 <= 64、无控制字符；
+# * 全表 pattern 总数 <= 512（防止把整份清单塞进下发报文）。
+
+governed_software_version = 1
+published_at = "2026-12-29T00:00:00Z"
+
+[[category]]
+id = "agent"
+patterns = [
+  "wist-agentd",
+  "wparse",
+  "vector",
+  "filebeat",
+  "fluent-bit",
+  "telegraf",
+  "node_exporter",
+  "promtail",
+]
+
+[[category]]
+id = "middleware"
+patterns = [
+  "postgres",
+  "mysqld",
+  "mariadbd",
+  "mongod",
+  "clickhouse",
+  "doris",
+  "oracle",
+  "kafka",
+  "rabbitmq",
+  "nats",
+  "pulsar",
+  "rocketmq",
+  "redis",
+  "memcached",
+  "varnish",
+  "nginx",
+  "httpd",
+  # Windows 服务端常见进程 / 服务名（`sqlservr.exe` / `w3wp.exe` / `W3SVC`）。
+  "sqlservr",
+  "sqlserver",
+  "mssql",
+  "w3wp",
+  "w3svc",
+  "iisexpress",
+  "apache2",
+  "caddy",
+  "haproxy",
+  "traefik",
+  "envoy",
+]
+
+[[category]]
+id = "runtime"
+patterns = [
+  "java",
+  "python",
+  "node",
+  "dotnet",
+  "php-fpm",
+  "ruby",
+  "gunicorn",
+  "uvicorn",
+]

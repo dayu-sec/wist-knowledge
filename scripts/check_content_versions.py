@@ -4,14 +4,8 @@
 用法：
     check_content_versions.py <上一版 manifest.json> <本版 manifest.json> [上一版 tag] [本版 tag]
 
-规则：目录里任何一份**策展数据**的 sha256 变了，它对应的版本号必须**严格变大**：
-
-    catalog.toml          → catalog_version
-    packs.toml            → catalog_version   （包自身没有独立版本，随目录走）
-    templates.toml        → template_version  （取最大值）
-    purpose-rules.toml    → purpose_version
-    aspect-policies.toml  → policy_version
-    exporters.toml        → exporters_version
+规则：目录里任何一份**策展数据**的 sha256 变了，它对应的版本号必须**严格变大**。
+文件 → 版本键的映射来自 `scripts/tables.py`（单一来源；新增文件只改那里）。
 
 另外：manifest 里出现了**没登记版本键**的文件时直接判失败（退出码 1）。
 没登记就等于给这个文件留了「改了不用涨版本」的永久免检通道 ——
@@ -28,24 +22,15 @@
 from __future__ import annotations
 
 import json
+import pathlib
 import sys
 
-# 文件 → 它应当驱动的版本键。一个版本键可能由多个文件驱动（catalog.toml 与 packs.toml
-# 都随 catalog_version 走），只要任一文件变了就必须涨。
-FILE_TO_KEY = {
-    "catalog.toml": "catalog_version",
-    "packs.toml": "catalog_version",
-    "templates.toml": "template_version",
-    # 敏感度策略表（D9）：随目录按 catalog_version 生效，改了不涨版本会让旧策略锁版错位。
-    "sensitivity-policy.toml": "catalog_version",
-    # 服务类型→面投影（D4）：从 software-kb profile 派生，随目录版本生效。
-    "service-faces.toml": "catalog_version",
-    "purpose-rules.toml": "purpose_version",
-    "aspect-policies.toml": "policy_version",
-    # 导出器运行参数（二进制搜索目录 / 周期 / 超时）：只影响“去哪找工具、多久跑一次”，
-    # 但同样是舰队级内容 —— 改了不涨版本，回滚就会回错东西。
-    "exporters.toml": "exporters_version",
-}
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import tables  # noqa: E402
+
+# 文件 → 它应当驱动的版本键（来自注册表）。同一版本键可能由多个文件驱动，
+# 只要任一文件变了就必须涨。
+FILE_TO_KEY = tables.FILE_TO_KEY
 
 # 包里有、但**不由内容版本键管**的文件：
 #
@@ -67,15 +52,39 @@ def load(path: str) -> dict:
 
 
 def version_of(manifest: dict, key: str):
-    """`content_versions` 里的值可能是 int，也可能是 int 列表（templates 逐个版本）。
-
-    列表取最大值 —— 只要「最新的那个模板」涨了就算涨；这能挡住「改了模板却没动版本」，
-    同时允许新增一个 version = 1 的模板而不必把老模板都推一遍。
-    """
+    """展示用：列表取最大值（真正的涨跌判定见 [`version_bumped`]）。"""
     value = manifest.get("content_versions", {}).get(key)
     if isinstance(value, list):
         return max(value) if value else None
     return value
+
+
+def raw_version(manifest: dict, key: str):
+    """原始版本值（可能是 int 或 int 列表），供单调性判定使用。"""
+    return manifest.get("content_versions", {}).get(key)
+
+
+def version_bumped(old, new) -> bool:
+    """判定一个版本键是否“严格涨了”。
+
+    标签标量：直接比大小。
+    列表（templates 逐个模板的 template_version）：
+    * 最大值变大 → 涨（某个模板改了，旧版本可能已被替换）；
+    * 最大值不变但列表变长且旧值全保留 → 新增了模板（新模板从 1 开始，不必推高老模板）；
+    * 最大值变小或旧值被更低的数替换 → 没涨。
+    """
+    if isinstance(old, list) or isinstance(new, list):
+        old_values = old if isinstance(old, list) else ([old] if old is not None else [])
+        new_values = new if isinstance(new, list) else ([new] if new is not None else [])
+        if not old_values or not new_values:
+            return False
+        old_max, new_max = max(old_values), max(new_values)
+        if new_max != old_max:
+            return new_max > old_max
+        return len(new_values) > len(old_values) and set(old_values) <= set(new_values)
+    if old is None or new is None:
+        return False
+    return new > old
 
 
 def main(argv: list[str]) -> int:
@@ -139,8 +148,20 @@ def main(argv: list[str]) -> int:
 
     # 版本倒退总是错（哪怕文件没变）—— 回滚会回到更旧的目录。
     for key in sorted({row[1] for row in rows}):
-        old, new_v = version_of(prev, key), version_of(new, key)
-        if old is not None and new_v is not None and new_v < old:
+        old, new_v = raw_version(prev, key), raw_version(new, key)
+        if isinstance(old, list) or isinstance(new_v, list):
+            old_max = max(old) if isinstance(old, list) and old else old
+            new_max = max(new_v) if isinstance(new_v, list) and new_v else new_v
+            if (
+                isinstance(old_max, int)
+                and isinstance(new_max, int)
+                and new_max < old_max
+            ):
+                problems.append(f"{key} 倒退了（{old_max} → {new_max}）")
+        elif (
+            old is not None and new_v is not None and isinstance(old, int) and isinstance(new_v, int)
+            and new_v < old
+        ):
             problems.append(f"{key} 倒退了（{old} → {new_v}）")
 
     # 按版本键汇总：该键下任一文件变了，就必须严格变大。
@@ -150,11 +171,11 @@ def main(argv: list[str]) -> int:
             changed_keys.setdefault(key, []).append(name)
 
     for key, files in sorted(changed_keys.items()):
-        old, new_v = version_of(prev, key), version_of(new, key)
+        old, new_v = raw_version(prev, key), raw_version(new, key)
         if old is None or new_v is None:
             problems.append(f"{key}：缺版本号（{prev_tag}={old}，{new_tag}={new_v}）")
             continue
-        if new_v <= old:
+        if not version_bumped(old, new_v):
             problems.append(
                 f"{key} 没有涨（{old} → {new_v}），但 {'、'.join(sorted(files))} 变了"
             )

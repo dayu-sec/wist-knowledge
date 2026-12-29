@@ -1,0 +1,127 @@
+# 安全相关共享库白名单 —— 内容数据
+#
+# ## 为什么在知识库，而不在 agentd 里
+#
+# 哪些 `.so` 算「安全相关、值得长期跟踪 CVE」是策展结论（OpenSSL / zlib / libssh /
+# libxml2 …），不是实现细节。写死在 agentd 里意味着每加一类库都要发一版 root 守护进程。
+#
+# ## 谁在用
+#
+# Linux `package` 发现面的安全相关共享库采集（`wist-agentd` `discovery/library.rs`）：
+# `ldconfig -p`（已安装）+ `/proc/<pid>/maps`（运行中加载）取并集，再按本表筛选。
+# 白名单外的库不采；**glibc 一族**（`libc` / `libpthread` …）本期不收。
+#
+# ## 匹配规则（agentd 侧实现）
+#
+# * 大小写不敏感；
+# * 按**库族前缀**匹配：库族名（`libssl.so.3` → `libssl`）必须等于 pattern，或以
+#   `-` / `_` 接在 pattern 之后（族内分隔）；
+# * 不把数字当通配：`libz` 不会命中 `libzstd` / `libz3`，`libc` 不会命中 `libcurl`；
+#   带数字后缀的真实名字（`libpng16` / `libpcre2-8` / `libssh2` / `libssl3`）显式写成 pattern。
+#
+# ## 网关装载时会校验（校验不过整份拒载，agentd 回落内置最小集）
+#
+# * `security_libraries_version >= 1`；
+# * `category.id` 非空且不重复；`stems` 非空、去空白后非空、长度 <= 64、无控制字符；
+# * 全表 stem 总数 <= 512（防止把整份清单塞进下发报文）。
+
+security_libraries_version = 1
+published_at = "2026-12-29T00:00:00Z"
+
+[[category]]
+id = "crypto"
+stems = [
+  "libssl",
+  "libcrypto",
+  "libgnutls",
+  "libgcrypt",
+  "libmbedtls",
+  "libmbedcrypto",
+  "libmbedx509",
+  "libwolfssl",
+  "libnss3",
+  "libnssutil3",
+  "libsmime3",
+  "libnspr4",
+  "libssl3",
+  "libnettle",
+  "libhogweed",
+  "libgmp",
+  "libsodium",
+  "libp11-kit",
+  "libtasn1",
+  "libgpg-error",
+  "libcryptopp",
+  "libbotan",
+  "libtomcrypt",
+]
+
+[[category]]
+id = "ssh"
+stems = ["libssh", "libssh2"]
+
+[[category]]
+id = "network"
+stems = ["libcurl", "libnghttp2", "libnghttp3"]
+
+[[category]]
+id = "compression"
+stems = [
+  "libz",
+  "libbz2",
+  "liblzma",
+  "libzstd",
+  "liblz4",
+  "libbrotlienc",
+  "libbrotlidec",
+  "libbrotlicommon",
+  "libsnappy",
+]
+
+[[category]]
+id = "xml"
+stems = ["libxml2", "libxslt", "libexpat"]
+
+[[category]]
+id = "database"
+stems = ["libsqlite3"]
+
+[[category]]
+id = "auth"
+stems = [
+  "libkrb5",
+  "libk5crypto",
+  "libgssapi_krb5",
+  "libldap",
+  "liblber",
+  "libsasl2",
+  "libpam",
+  "libpolkit-gobject-1",
+  "libcap",
+  "libaudit",
+  "libselinux",
+  "libseccomp",
+]
+
+[[category]]
+id = "image"
+stems = [
+  "libpng",
+  "libpng16",
+  "libpng12",
+  "libjpeg",
+  "libturbojpeg",
+  "libtiff",
+  "libwebp",
+  "libfreetype",
+]
+
+[[category]]
+id = "regex"
+stems = [
+  "libpcre",
+  "libpcre2-8",
+  "libpcre2-16",
+  "libpcre2-32",
+  "libpcre2-posix",
+]

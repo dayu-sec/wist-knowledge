@@ -26,23 +26,11 @@ jobs:
         # 版本取自 version.txt；只验证「按当前内容能打出一个包」，不落盘、不签名。
         run: ./scripts/package.sh --dry-run
 
-      - name: TOML parses
-        # 全部打包白名单里的策展数据（含 sensitivity-policy / service-faces / exporters）都必须是合法 TOML。
-        run: |
-          python3 - <<'PY'
-          import pathlib, tomllib
+      - name: TOML parses & table schemas
+        # 清单来自 scripts/tables.py（不在这里另写一份文件清单）：
+        # 全部打包白名单里的策展数据合法，且 agent 下发表的字段/上限符合网关校验。
+        run: python3 scripts/check_tables.py
 
-          names = [
-              "catalog.toml",
-              "packs.toml",
-              "templates.toml",
-              "purpose-rules.toml",
-              "aspect-policies.toml",
-              "sensitivity-policy.toml",
-              "service-faces.toml",
-              "exporters.toml",
-          ]
-          for name in names:
-              tomllib.loads(pathlib.Path(name).read_text(encoding="utf-8"))
-              print(f"ok {name}")
-          PY
+      - name: Script self-tests
+        # 注册表覆盖 / 表结构与真实文件一致 / 内容版本单调性 / check_tables CLI 拒坏表。
+        run: python3 scripts/test_tables.py

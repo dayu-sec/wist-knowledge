@@ -5,6 +5,16 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [1.0.1] - 2026-12-30
+
+### 修复
+
+- Windows `windows-evtlog-process`（Security 4688 原生进程创建）恢复为默认基线：
+  新 agent（>=0.76.0）不再依赖旧的全量 Security 兼容单元；4688 与 Sysmon Event 1
+  并行采集，Sysmon 未安装、配置缺项或通道故障时仍保留进程创建正交证据。
+- `windows-security-extra` 只保留手写 spec 才启用的 RDP 会话单元；
+  `catalog_version` 45 → 46，三个模板 `template_version` 各 +1。
+
 ## [1.0.0] - 2026-12-29
 
 **结构与内容契约升级到 1.0.0：三张 agent 模式表 + 统一内容注册表。**

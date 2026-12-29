@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 45
+catalog_version = 46
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -1504,9 +1504,9 @@ kind = "Exporter"
 target = "win-evtx-channel:Microsoft-Windows-PowerShell/Operational"
 event_filter = { include_event_ids = [4104] }
 
-# P1（手动 spec 才启用；不进基线）：RDP 会话事件 + 未安装 Sysmon 时的原生进程创建。
-# **draft 不是“没写完”**，而是这里的开关：自动展开会跳过 draft，管理员可在常驻工作
-# 的手写 spec 里显式点名这两个 unit；否则它们和基线同面，会被自动基线一起选中。
+# RDP 会话事件仍是 P1 可选单元（手动 spec 显式启用；自动展开跳过 draft）。
+# 4688 原生进程创建已恢复为默认基线：Sysmon ID 1 仍是主源，4688 作为正交兜底，
+# 避免 Sysmon 被卸载、配置缺失或采集通道故障时完全丢失进程创建证据。
 [[units]]
 unit_id = "windows-evtlog-rdp"
 family = "LoginSession"
@@ -1534,7 +1534,7 @@ match = ""
 rule_ref = ""
 requires_privilege = "root"
 min_agentd_version = "0.76.0"
-status = "draft"
+status = "active"
 
 [[units.sources]]
 kind = "Exporter"

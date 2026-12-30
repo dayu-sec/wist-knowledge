@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 47
+catalog_version = 48
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -1462,7 +1462,7 @@ status = "active"
 [[units.sources]]
 kind = "Exporter"
 target = "win-evtx-channel:Security"
-event_filter = { include_event_ids = [4624, 4625, 4634, 4648, 4672] }
+event_filter = { include_event_ids = [4624, 4625, 4634, 4648, 4672, 4776] }
 
 [[units]]
 unit_id = "windows-evtlog-identity-audit"
@@ -1501,7 +1501,7 @@ event_filter = { include_event_ids = [7045] }
 [[units.sources]]
 kind = "Exporter"
 target = "win-evtx-channel:Security"
-event_filter = { include_event_ids = [4697, 4698, 4702] }
+event_filter = { include_event_ids = [4697, 4698, 4699, 4702, 4946, 4947] }
 
 [[units]]
 unit_id = "windows-evtlog-powershell"
@@ -1520,7 +1520,8 @@ kind = "Exporter"
 target = "win-evtx-channel:Microsoft-Windows-PowerShell/Operational"
 event_filter = { include_event_ids = [4104] }
 
-# RDP 会话事件仍是 P1 可选单元（手动 spec 显式启用；自动展开跳过 draft）。
+# RDP 会话事件与远程连接事件纳入默认基线：21/22/24/25 来自 LocalSessionManager，
+# 1149 来自 RemoteConnectionManager（NLA 认证成功但尚未建立会话时出现）。
 # 4688 原生进程创建已恢复为默认基线：Sysmon ID 1 仍是主源，4688 作为正交兜底，
 # 避免 Sysmon 被卸载、配置缺失或采集通道故障时完全丢失进程创建证据。
 [[units]]
@@ -1533,12 +1534,102 @@ match = ""
 rule_ref = ""
 requires_privilege = "root"
 min_agentd_version = "0.76.0"
-status = "draft"
+status = "active"
 
 [[units.sources]]
 kind = "Exporter"
 target = "win-evtx-channel:Microsoft-Windows-TerminalServices-LocalSessionManager/Operational"
 event_filter = { include_event_ids = [21, 22, 24, 25] }
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational"
+event_filter = { include_event_ids = [1149] }
+
+[[units]]
+unit_id = "windows-evtlog-object-access"
+family = "LoginSession"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Security"
+event_filter = { include_event_ids = [5140, 5145] }
+
+[[units]]
+unit_id = "windows-evtlog-winrm"
+family = "LoginSession"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Microsoft-Windows-WinRM/Operational"
+event_filter = { include_event_ids = [91] }
+
+[[units]]
+unit_id = "windows-evtlog-wmi"
+family = "PrivilegeExecution"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Microsoft-Windows-WMI-Activity/Operational"
+event_filter = { include_event_ids = [5858] }
+
+[[units]]
+unit_id = "windows-evtlog-taskscheduler"
+family = "ServiceLifecycle"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Microsoft-Windows-TaskScheduler/Operational"
+event_filter = { include_event_ids = [106, 140, 141] }
+
+[[units]]
+unit_id = "windows-evtlog-defender"
+family = "ApplicationLog"
+origin = "curated"
+capability = "collect_logs"
+platform = "windows"
+match = ""
+rule_ref = ""
+requires_privilege = "root"
+min_agentd_version = "0.76.0"
+status = "active"
+
+[[units.sources]]
+kind = "Exporter"
+target = "win-evtx-channel:Microsoft-Windows-Windows Defender/Operational"
+event_filter = { include_event_ids = [5001, 5007, 5013, 1150, 1151] }
 
 [[units]]
 unit_id = "windows-evtlog-process"

@@ -25,7 +25,7 @@ wist 的**知识库**——网关装载后用于：采集单元 / 包 / 工作�
 > 知识包发布/回退与新增面的标准流程，见
 > [`collection-family-capability-contract.md`](../../wist-design/doc/design/center/collection-family-capability-contract.md)。
 
-版本（各自在文件内声明；文件/版本键清单统一登记在 `scripts/tables.py`）：`catalog_version = 47`（目录 / 包 / 模板 / 敏感度 / 服务投影）、`template_version = 27`（macos）/ 25（linux-host）/ 5（windows-server）、
+版本（各自在文件内声明；文件/版本键清单统一登记在 `scripts/tables.py`）：`catalog_version = 48`（目录 / 包 / 模板 / 敏感度 / 服务投影）、`template_version = 28`（macos）/ 26（linux-host）/ 6（windows-server）、
 `policy_version = 4`（发现策略）、`purpose_version = 6`（用途规则）、`exporters_version = 1`（导出器运行参数）、`server_software_version = 2`（服务器软件白名单）、`security_libraries_version = 1`（安全相关共享库白名单）、`governed_software_version = 1`（治理软件分类规则）、
 `schema_version`（指标 label 注册表，见文件内声明）。**改内容要 bump 对应版本**——
 已授权的工作锁在它展开时那一版目录上（`standing_work.catalog_version`），换版不追改在跑的工作；

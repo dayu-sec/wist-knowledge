@@ -5,6 +5,20 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [1.2.0] - 2026-12-30
+
+### 新增
+
+- Windows 安全审计事件补齐（issue #96）：
+  - `windows-evtlog-logon` 加入 Security 4776；
+  - `windows-evtlog-service` 加入 Security 4699、4946、4947；
+  - `windows-evtlog-rdp` 加入 TerminalServices-RemoteConnectionManager 1149，
+    并将 RDP 单元提升为 active；
+  - 新增 `windows-evtlog-object-access`（5140/5145）、`windows-evtlog-winrm`（91）、
+    `windows-evtlog-wmi`（5858）、`windows-evtlog-taskscheduler`（106/140/141）、
+    `windows-evtlog-defender`（5001/5007/5013/1150/1151）；新单元加入 `windows-base`。
+- `catalog_version` 47 → 48，三个模板 `template_version` 各 +1。
+
 ## [1.1.0] - 2026-12-30
 
 ### 新增

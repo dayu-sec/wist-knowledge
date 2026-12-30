@@ -5,6 +5,15 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [1.1.0] - 2026-12-30
+
+### 新增
+
+- 新增采集面 `ApplicationMetrics`（应用指标）：与 `ApplicationLog` 对称，按主机配置指标来源
+  （管理 API `/file-metric-sources`），网关物化为 `host_config` 单元
+  `file-metrics-<source_id>`（来源 kind `FileMetrics`）；无知识库单元、不进基线。
+- `catalog_version` 46 → 47，包 / 模板 / 敏感度策略 / 服务投影同步。
+
 ## [1.0.1] - 2026-12-30
 
 ### 修复

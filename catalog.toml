@@ -83,7 +83,7 @@
 # 采集就绪（能不能派下去把原文拿回来）与解析就绪（rule_ref）是**两个轴**，不互相卡：
 #   mac-reboot-power 就是“可采但解析未就绪”的样本（原文进得来，只会归在泛化的 agent.log 下）。
 
-catalog_version = 46
+catalog_version = 47
 origin = "Gateway"
 published_at = "2026-11-08T00:00:00Z"
 # 整包的最低 agentd（可选；与单元级取**高者**）。修改它等于全舰队的升级门槛，
@@ -191,7 +191,7 @@ summary_en = "Shutdown, reboot, and power lifecycle events."
 #   - host_config：采集目录是每台机器单独配的（管理 API
 #     `/api/v1/admin/agents/{agent_id}/custom-log-sources`），网关按主机配置物化成
 #     **一个目录一个单元**（`application-log-<source_id>`，`kind = FileGlob`，`target` 是目录，
-#     `suffixes` 是可选后缀）。同平台两类并存时合并选中；配置 ≠ 授权。
+#     `suffixes` 是可选后缀）。同平台两类并存时合并选中；配置即授权。
 #
 # 数据面：`ApplicationLog` 有专属 `application_log` WPL/OML 与 `log_application` sink 分组
 # （按信封 `family = ApplicationLog` 守卫、留住 `family`/`unit`/`agent`，正文整段进 `raw`）。
@@ -212,6 +212,22 @@ name_zh = "应用日志"
 name_en = "Application logs"
 summary_zh = "业务/自建应用的文本日志（按主机指定的目录 + 可选文件名后缀采集）。"
 summary_en = "Application text logs from directories configured per host, optionally filtered by file name suffix."
+
+[[families]]
+id = "ApplicationMetrics"
+content_kind = "Metrics"
+scope = "host"
+impact_scope = "organization"
+exploitability = "unusable"
+semantics_version = 1
+# 按主机配置来源：管理 API `/file-metric-sources` 写入后物化为 `file-metrics-<source_id>`
+# 单元（来源 kind = FileMetrics），不靠知识库单元。
+origins = ["host_config"]
+platforms = ["linux", "macos"]
+name_zh = "应用指标"
+name_en = "Application metrics"
+summary_zh = "业务应用自己写出的指标（按文件增量读取 JSONL 记录，原样透传指标名、值与标签）。"
+summary_en = "Application-emitted metrics read incrementally from a JSONL file, passed through with name, value, and labels intact."
 
 [[families]]
 id = "HostMetrics"

@@ -5,6 +5,17 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [Unreleased]
+
+### 变更
+
+- `server-software.toml` 补齐常见服务的 Windows 可执行名 / 服务名（`server_software_version` 2 → 3）：
+  数据库（`mysqld.exe` / `mariadbd.exe` / `postgres.exe` / `mongod.exe` / `redis-server.exe` /
+  `sqlservr.exe` / `MSSQLSERVER` 等）、Web（`nginx.exe` / `httpd.exe` / `w3wp.exe` / `W3SVC` /
+  `iisexpress.exe` / `tomcat8-11.exe`）、运行时（`python.exe` / `node.exe` / `javaw.exe`）、
+  监控 / 安全 / 远程接入 / 虚拟化（`splunkd.exe` / `msmpeng.exe` / `sshd.exe` /
+  `openvpnserv.exe` / `wireguardtunnel` / `dockerd.exe`）。
+
 ## [1.2.0] - 2026-12-30
 
 ### 新增

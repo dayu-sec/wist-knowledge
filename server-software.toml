@@ -33,8 +33,8 @@
 # 旧网关（404）/ 网络失败 / 响应坏 → 沿用上一份已落盘的策略；从未拿到过 → 用代码内置的
 # 最小集（`control::server_software::builtin`），保证采集不因知识库缺失停摆。
 
-server_software_version = 2
-published_at = "2026-12-29T00:00:00Z"
+server_software_version = 3
+published_at = "2026-12-31T00:00:00Z"
 
 # 名字命中白名单、但属于客户端/开发工具（不是服务器软件）的排除项。
 exclude = [
@@ -69,6 +69,18 @@ patterns = [
   "influxdb",
   "neo4j",
   "tidb",
+  # Windows 常见数据库服务的可执行名 / 服务名（Linux 上是 mysqld/postgres，
+  # Windows 上服务进程带 `.exe`、默认实例名也可能粘成一个词：MSSQLSERVER）。
+  "mysqld.exe",
+  "mariadbd.exe",
+  "postgres.exe",
+  "mongod.exe",
+  "redis-server.exe",
+  "memcached.exe",
+  "sqlservr.exe",
+  "mssqlserver",
+  "influxd.exe",
+  "elasticsearch.exe",
   "kingbase",
   "oceanbase",
   "shentong",
@@ -112,6 +124,16 @@ patterns = [
   "宝兰德",
   "东方通",
   "中创",
+  # Windows 常见 Web 服务的可执行名 / 服务名（nginx.exe / httpd.exe / IIS 的 w3wp.exe、W3SVC）。
+  "nginx.exe",
+  "httpd.exe",
+  "w3wp.exe",
+  "w3svc",
+  "iisexpress.exe",
+  "tomcat8.exe",
+  "tomcat9.exe",
+  "tomcat10.exe",
+  "tomcat11.exe",
 ]
 
 [[category]]
@@ -150,6 +172,10 @@ patterns = [
   "ruby",
   "erlang",
   "golang",
+  # Windows 常见运行时的可执行名（node.exe / javaw.exe 不被上面的词元命中：node ≠ nodejs、java ≠ javaw）。
+  "python.exe",
+  "node.exe",
+  "javaw.exe",
 ]
 
 [[category]]
@@ -175,6 +201,7 @@ patterns = [
   "victoriametrics",
   "opentelemetry",
   "kibana",
+  "splunkd.exe",
 ]
 
 [[category]]
@@ -205,6 +232,7 @@ patterns = [
   "绿盟",
   "安恒",
   "亚信",
+  "msmpeng.exe",
 ]
 
 [[category]]
@@ -217,6 +245,9 @@ patterns = [
   "zerotier",
   "anyconnect",
   "globalprotect",
+  "sshd.exe",
+  "openvpnserv.exe",
+  "wireguardtunnel",
 ]
 
 [[category]]
@@ -229,6 +260,7 @@ patterns = [
   "hyper-v",
   "virtualbox",
   "qemu",
+  "dockerd.exe",
 ]
 
 [[category]]

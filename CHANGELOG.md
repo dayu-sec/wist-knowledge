@@ -5,6 +5,16 @@
 
 > 说明：自 0.1.5 起维护本文件。
 
+## [1.4.0] - 2027-01-01
+
+### 变更
+
+- `server-software.toml` 升级到产品层（`server_software_version` 3 → 4）：144 个产品
+  （`[[products]]`：产品 id / 分类 / 名称 / 匹配 pattern，可选 `canonical`）；
+  Windows / Linux 软件明细新增 `package.product_id` / `package.category`，供事件发现按
+  产品身份匹配漏洞；类别由网关从产品派生下发，旧 agentd 仍可继续使用。
+- `compat.json` 要求 `wist-gateway >=0.104.0`（旧网关无法解析产品层格式）。
+
 ## [1.3.0] - 2026-12-31
 
 ### 变更

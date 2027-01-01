@@ -49,6 +49,36 @@ class RegistryTests(unittest.TestCase):
             version = data.get(table.version_key)
             self.assertIsInstance(version, int, f"{table.file} 缺整数版本键")
             self.assertGreaterEqual(version, 1)
+            if table.products:
+                products = data.get("products")
+                self.assertIsInstance(products, list, f"{table.file} 缺 products")
+                self.assertGreater(len(products), 0)
+                seen_product_ids: set[str] = set()
+                seen_patterns: set[str] = set()
+                total = 0
+                for product in products:
+                    pid = product["id"].strip()
+                    self.assertTrue(pid)
+                    self.assertNotIn(pid, seen_product_ids, f"{table.file}: 产品 id 重复 {pid!r}")
+                    seen_product_ids.add(pid)
+                    self.assertTrue(product.get("category", "").strip(), f"{table.file}: {pid} 缺 category")
+                    items = product.get("patterns")
+                    self.assertIsInstance(items, list, f"{table.file}: {pid} 缺 patterns")
+                    self.assertGreater(len(items), 0)
+                    for item in items:
+                        self.assertIsInstance(item, str)
+                        self.assertTrue(item.strip())
+                        self.assertLessEqual(len(item.strip()), table.max_item_chars)
+                        key = item.strip().lower()
+                        self.assertNotIn(key, seen_patterns, f"{table.file}: pattern 重复 {item!r}")
+                        seen_patterns.add(key)
+                    total += len(items)
+                exclude = data.get("exclude", [])
+                if not table.allow_exclude:
+                    self.assertFalse(exclude, f"{table.file} 不应有 exclude")
+                total += len(exclude)
+                self.assertLessEqual(total, table.max_items, f"{table.file} 条目超限")
+                continue
             categories = data.get("category")
             self.assertIsInstance(categories, list, f"{table.file} 缺 category")
             self.assertGreater(len(categories), 0)
@@ -230,6 +260,58 @@ class CheckTablesCliTests(unittest.TestCase):
                 text=True,
             )
             self.assertNotEqual(result.returncode, 0, "非 allow_exclude 表带 exclude 应被拒")
+
+    def test_bad_products_table_fails_the_cli(self) -> None:
+        def run_with(products_body: str) -> int:
+            with tempfile.TemporaryDirectory() as tmp:
+                target = pathlib.Path(tmp)
+                for name in tables.PACKAGE_FILES:
+                    shutil.copy(ROOT / name, target / name)
+                (target / "server-software.toml").write_text(
+                    "server_software_version = 4\n" + products_body,
+                    encoding="utf-8",
+                )
+                result = subprocess.run(
+                    [sys.executable, str(SCRIPTS / "check_tables.py"), str(target)],
+                    capture_output=True,
+                    text=True,
+                )
+                return result.returncode
+
+        valid = (
+            "[[products]]\nid = \"nginx\"\ncategory = \"web\"\npatterns = [\"nginx\"]\n"
+        )
+        self.assertEqual(run_with(valid), 0, "最小合法产品表应当通过")
+        for label, body in [
+            (
+                "产品 id 重复",
+                valid
+                + "[[products]]\nid = \"nginx\"\ncategory = \"web\"\npatterns = [\"nginx2\"]\n",
+            ),
+            (
+                "pattern 跨产品重复（大小写不敏感）",
+                valid
+                + "[[products]]\nid = \"dup\"\ncategory = \"web\"\npatterns = [\"NGINX\"]\n",
+            ),
+            (
+                "产品缺 category",
+                "[[products]]\nid = \"nginx\"\npatterns = [\"nginx\"]\n",
+            ),
+            (
+                "产品空 patterns",
+                "[[products]]\nid = \"nginx\"\ncategory = \"web\"\npatterns = []\n",
+            ),
+            (
+                "产品未知字段",
+                "[[products]]\nid = \"nginx\"\ncategory = \"web\"\npatterns = [\"nginx\"]\nbogus = 1\n",
+            ),
+            (
+                "同时给 category 与 products",
+                "category = []\n" + valid,
+            ),
+            ("products 为空", "products = []\n"),
+        ]:
+            self.assertNotEqual(run_with(body), 0, f"{label} 应被拒")
 
 
 if __name__ == "__main__":

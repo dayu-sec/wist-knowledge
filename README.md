@@ -16,7 +16,7 @@ wist 的**知识库**——网关装载后用于：采集单元 / 包 / 工作�
 | `sensitivity-policy.toml` | 同 `catalog.toml` 目录（可选） | 采集敏感度策略表（随 `catalog_version` 生效） |
 | `service-faces.toml` | 同 `catalog.toml` 目录（可选） | 服务类型 → 采集面投影（随 `catalog_version` 生效） |
 | `exporters.toml` | 同 `catalog.toml` 目录（可选） | 导出器运行参数：二进制**搜索目录** + 周期 / 超时（网关 `POST /api/v1/agent/exporter-policy:poll` 下发） |
-| `server-software.toml` | 同 `catalog.toml` 目录（可选） | 服务器软件白名单（分类 + 排除项）：Windows / Linux `package` 明细筛选用（统一下发端点 `POST /api/v1/agent/knowledge-tables:poll`） |
+| `server-software.toml` | 同 `catalog.toml` 目录（可选） | 服务器软件白名单（产品层 `id` / 分类 / pattern + 排除项）：Windows / Linux `package` 明细筛选与 `package.product_id` 归属用（统一下发端点 `POST /api/v1/agent/knowledge-tables:poll`） |
 | `security-libraries.toml` | 同 `catalog.toml` 目录（可选） | 安全相关共享库白名单（分类 + 库族前缀）：Linux `package` 的 `kind = library` 明细筛选用（统一下发端点 `knowledge-tables:poll`） |
 | `governed-software.toml` | 同 `catalog.toml` 目录（可选） | 治理软件分类规则（agent / middleware / runtime 的有序 pattern）：`governed_software[]` 类别判定用（统一下发端点 `knowledge-tables:poll`） |
 
@@ -26,7 +26,7 @@ wist 的**知识库**——网关装载后用于：采集单元 / 包 / 工作�
 > [`collection-family-capability-contract.md`](../../wist-design/doc/design/center/collection-family-capability-contract.md)。
 
 版本（各自在文件内声明；文件/版本键清单统一登记在 `scripts/tables.py`）：`catalog_version = 48`（目录 / 包 / 模板 / 敏感度 / 服务投影）、`template_version = 28`（macos）/ 26（linux-host）/ 6（windows-server）、
-`policy_version = 4`（发现策略）、`purpose_version = 6`（用途规则）、`exporters_version = 1`（导出器运行参数）、`server_software_version = 3`（服务器软件白名单）、`security_libraries_version = 1`（安全相关共享库白名单）、`governed_software_version = 1`（治理软件分类规则）、
+`policy_version = 4`（发现策略）、`purpose_version = 6`（用途规则）、`exporters_version = 1`（导出器运行参数）、`server_software_version = 4`（服务器软件白名单）、`security_libraries_version = 1`（安全相关共享库白名单）、`governed_software_version = 1`（治理软件分类规则）、
 `schema_version`（指标 label 注册表，见文件内声明）。**改内容要 bump 对应版本**——
 已授权的工作锁在它展开时那一版目录上（`standing_work.catalog_version`），换版不追改在跑的工作；
 用途规则那个版本是**建议的归因锚**（见网关侧 `docs/design/knowledge-content-management.md` §8.2）。

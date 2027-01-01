@@ -41,6 +41,10 @@ class Table:
     max_items: int = 512
     max_categories: int = 64
     max_item_chars: int = 64
+    # 文件是否走「产品层」：`[[products]]`（id / category / name / patterns，可选 canonical），
+    # 类别由网关从产品派生展平下发（`server-software.toml` v4 起）。
+    products: bool = False
+    max_products: int = 512
     # 表内条目的匹配语义（文档用）：token_substring / substring / stem_prefix。
     match: str = ""
 
@@ -61,6 +65,7 @@ TABLES: tuple[Table, ...] = (
         items_key="patterns",
         allow_exclude=True,
         max_items=2048,
+        products=True,
         match="token_substring",
     ),
     Table(

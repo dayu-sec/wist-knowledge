@@ -1,4 +1,4 @@
-# 服务器软件白名单 —— 内容数据
+# 服务器软件白名单 / 关键软件清单 —— 内容数据（v4：带产品层）
 #
 # ## 为什么在知识库，而不在 agentd 里
 #
@@ -7,34 +7,49 @@
 #
 # ## 谁在用
 #
-# 1. Windows `package` 发现面的明细筛选（`wist-agentd` `discovery/package.rs`）：
-#    Uninstall 注册表 + Appx 动辄几百上千条，绝大多数是桌面应用与系统组件；只保留
-#    名字命中本表 `[[category]].patterns` 的条目（`os` / `os_update` 补丁证据始终保留）。
-# 2. Linux `package` 发现面的已装软件明细筛选（`discovery/package_linux.rs`：`dpkg-query` /
-#    `rpm -qa` 全量包清单同样经本表过滤；匹配前包名会去掉词尾数字，`apache2` / `php8.2` /
-#    `kingbase8` 能命中 `apache` / `php` / `kingbase`，上报保留原始包名）。
-# 3. 后续治理软件白名单也可以复用这份表。
+# 1. Windows / Linux `package` 发现面的明细筛选（`wist-agentd` `discovery/package*.rs`）：
+#    Uninstall 注册表 / Appx / 包清单动辄几百上千条，只保留名字命中本表 `[[products]].patterns`
+#    的条目（`os` / `os_update` 补丁证据始终保留）；命中后还把产品 id（`package.product_id`）
+#    与类别（`package.category`）写进 DSNAP 属性。
+# 2. 事件发现（`refresh_facts` 触发重采 + 重发一帧 DSNAP）：中心按 `package.product_id`
+#    + `package.version` 对 advisory（所有版本）匹配。
+# 3. 后续治理软件 / 其它清单复用同一份产品清单。
+#
+# ## 结构（v4：产品层）
+#
+# * `[[products]]`：一个产品一条（`id` / `category` / `name` / `patterns`，可选 `canonical`
+#   指向中心软件库 `wist-software-kb/products` 的 `canonical_id`）。
+# * 类别（category）不再是独立数组：网关装载时从 products **派生**展平的 `categories[]`
+#   一起下发（旧 agentd 与过滤逻辑继续用扁平词表，不需要同时升级）。
+# * `id` 是回执与中心匹配用的产品身份（小写 slug：`nginx` / `postgresql` / `mssql`）。
 #
 # ## 匹配规则（agentd 侧实现，与 `governed-software.toml` 同一种策展方式）
 #
 # * 大小写不敏感；
 # * 含空格/符号/中文的 pattern 按**子串**匹配（`sql server` / `node.js` / `达梦`）；
 # * 纯 ASCII 单词按**词元/词边界**匹配（`redis` / `iis`），避免 `java` 误中 `JavaScript`；
-# * 先查 `exclude`（客户端/开发工具，命中即丢弃），再查 `[[category]]`。
+# * Linux 包名先做词尾数字归一（`apache2` → `apache`、`kingbase8` → `kingbase`）；
+# * 先查 `exclude`（客户端/开发工具，命中即丢弃），再查 `[[products]]`；
+# * 一个名字同时命中多个产品时取**匹配位置最靠右**的产品（`Apache Tomcat` → `tomcat`、
+#   `Apache Kafka` → `kafka`），同位置取更长的 pattern，再按文件顺序；
+# * 同一 pattern 全局只能属于一个产品。
 #
 # ## 网关装载时会校验（校验不过整份拒载，agentd 回落内置最小集）
 #
 # * `server_software_version >= 1`；
-# * `category.id` 非空且不重复；`patterns` 非空、去空白后非空、长度 <= 64；
-# * `exclude` 同 pattern 约束；全表 pattern 总数 <= 2048（防止把整份软件清单塞进下发报文）。
+# * `products[].id` 非空且不重复；`category` 非空；`name` 可空；`patterns` 非空、去空白后
+#   非空、长度 <= 64、无控制字符；
+# * 同一 pattern 全局唯一（大小写不敏感）；`exclude` 同 pattern 约束；
+# * 全表 pattern 总数（含 exclude）<= 2048；产品数 <= 512；
+# * `canonical` 可选，非空时长度 <= 128。
 #
 # ## agentd 拿不到怎么办
 #
 # 旧网关（404）/ 网络失败 / 响应坏 → 沿用上一份已落盘的策略；从未拿到过 → 用代码内置的
-# 最小集（`control::server_software::builtin`），保证采集不因知识库缺失停摆。
+# 最小集（`control::pattern_table` 的 `SERVER_SOFTWARE_BUILTIN`），保证采集不因知识库缺失停摆。
 
-server_software_version = 3
-published_at = "2026-12-31T00:00:00Z"
+server_software_version = 4
+published_at = "2027-01-01T00:00:00Z"
 
 # 名字命中白名单、但属于客户端/开发工具（不是服务器软件）的排除项。
 exclude = [
@@ -47,113 +62,365 @@ exclude = [
   "sap logon",
 ]
 
-[[category]]
-id = "database"
+
+# ── database（数据库）──────────
+
+
+[[products]]
+id       = "postgresql"
+category = "database"
+name     = "PostgreSQL"
+patterns = ["postgresql", "postgres", "postgres.exe"]
+
+[[products]]
+id       = "mysql"
+category = "database"
+name     = "MySQL"
+patterns = ["mysql", "mysqld.exe"]
+
+[[products]]
+id       = "mariadb"
+category = "database"
+name     = "MariaDB"
+patterns = ["mariadb", "mariadbd.exe"]
+
+[[products]]
+id       = "mssql"
+category = "database"
+name     = "Microsoft SQL Server"
 patterns = [
-  "postgresql",
-  "postgres",
-  "mysql",
-  "mariadb",
   "sql server",
   "sqlserver",
   "mssql",
-  "oracle",
-  "mongodb",
-  "redis",
-  "memcached",
-  "clickhouse",
-  "elasticsearch",
-  "opensearch",
-  "cassandra",
-  "couchbase",
-  "influxdb",
-  "neo4j",
-  "tidb",
-  # Windows 常见数据库服务的可执行名 / 服务名（Linux 上是 mysqld/postgres，
-  # Windows 上服务进程带 `.exe`、默认实例名也可能粘成一个词：MSSQLSERVER）。
-  "mysqld.exe",
-  "mariadbd.exe",
-  "postgres.exe",
-  "mongod.exe",
-  "redis-server.exe",
-  "memcached.exe",
   "sqlservr.exe",
   "mssqlserver",
-  "influxd.exe",
-  "elasticsearch.exe",
-  "kingbase",
-  "oceanbase",
-  "shentong",
-  "gbase",
-  "uxdb",
-  "达梦",
-  "dameng",
-  "dm8",
-  "人大金仓",
-  "瀚高",
-  "神通数据库",
-  "南大通用",
-  "优炫数据库",
 ]
 
-[[category]]
-id = "web"
+[[products]]
+id       = "oracle"
+category = "database"
+name     = "Oracle Database"
+patterns = ["oracle"]
+
+[[products]]
+id       = "mongodb"
+category = "database"
+name     = "MongoDB"
+patterns = ["mongodb", "mongod.exe"]
+
+[[products]]
+id       = "redis"
+category = "database"
+name     = "Redis"
+patterns = ["redis", "redis-server.exe"]
+
+[[products]]
+id       = "memcached"
+category = "database"
+name     = "Memcached"
+patterns = ["memcached", "memcached.exe"]
+
+[[products]]
+id       = "clickhouse"
+category = "database"
+name     = "ClickHouse"
+patterns = ["clickhouse"]
+
+[[products]]
+id       = "elasticsearch"
+category = "database"
+name     = "Elasticsearch"
+patterns = ["elasticsearch", "elasticsearch.exe"]
+
+[[products]]
+id       = "opensearch"
+category = "database"
+name     = "OpenSearch"
+patterns = ["opensearch"]
+
+[[products]]
+id       = "cassandra"
+category = "database"
+name     = "Apache Cassandra"
+patterns = ["cassandra"]
+
+[[products]]
+id       = "couchbase"
+category = "database"
+name     = "Couchbase"
+patterns = ["couchbase"]
+
+[[products]]
+id       = "influxdb"
+category = "database"
+name     = "InfluxDB"
+patterns = ["influxdb", "influxd.exe"]
+
+[[products]]
+id       = "neo4j"
+category = "database"
+name     = "Neo4j"
+patterns = ["neo4j"]
+
+[[products]]
+id       = "tidb"
+category = "database"
+name     = "TiDB"
+patterns = ["tidb"]
+
+[[products]]
+id       = "kingbase"
+category = "database"
+name     = "人大金仓 KingbaseES"
+patterns = ["kingbase", "人大金仓"]
+
+[[products]]
+id       = "oceanbase"
+category = "database"
+name     = "OceanBase"
+patterns = ["oceanbase"]
+
+[[products]]
+id       = "shentong"
+category = "database"
+name     = "神通数据库"
+patterns = ["shentong", "神通数据库"]
+
+[[products]]
+id       = "gbase"
+category = "database"
+name     = "南大通用 GBase"
+patterns = ["gbase", "南大通用"]
+
+[[products]]
+id       = "uxdb"
+category = "database"
+name     = "优炫数据库"
+patterns = ["uxdb", "优炫数据库"]
+
+[[products]]
+id       = "dameng"
+category = "database"
+name     = "达梦数据库"
+patterns = ["达梦", "dameng", "dm8"]
+
+[[products]]
+id       = "highgo"
+category = "database"
+name     = "瀚高数据库"
+patterns = ["瀚高"]
+
+# ── web（Web 服务器）──────────
+
+
+[[products]]
+id       = "iis"
+category = "web"
+name     = "Microsoft IIS"
 patterns = [
   "internet information services",
   "iis",
-  "nginx",
-  "apache",
-  "httpd",
-  "tomcat",
-  "jetty",
-  "wildfly",
-  "jboss",
-  "weblogic",
-  "websphere",
-  "glassfish",
-  "haproxy",
-  "traefik",
-  "caddy",
-  "envoy",
-  "varnish",
-  "lighttpd",
-  "openresty",
-  "tongweb",
-  "tongtech",
-  "inforsuite",
-  "宝兰德",
-  "东方通",
-  "中创",
-  # Windows 常见 Web 服务的可执行名 / 服务名（nginx.exe / httpd.exe / IIS 的 w3wp.exe、W3SVC）。
-  "nginx.exe",
-  "httpd.exe",
   "w3wp.exe",
   "w3svc",
   "iisexpress.exe",
+]
+
+[[products]]
+id       = "nginx"
+category = "web"
+name     = "nginx"
+patterns = ["nginx", "nginx.exe"]
+
+[[products]]
+id       = "apache-httpd"
+category = "web"
+name     = "Apache HTTP Server"
+patterns = ["apache", "httpd", "httpd.exe"]
+
+[[products]]
+id       = "tomcat"
+category = "web"
+name     = "Apache Tomcat"
+patterns = [
+  "tomcat",
   "tomcat8.exe",
   "tomcat9.exe",
   "tomcat10.exe",
   "tomcat11.exe",
 ]
 
-[[category]]
-id = "messaging"
-patterns = [
-  "kafka",
-  "rabbitmq",
-  "activemq",
-  "zookeeper",
-  "nacos",
-  "rocketmq",
-  "pulsar",
-  "emqx",
-  "mosquitto",
-  "consul",
-  "etcd",
-]
+[[products]]
+id       = "jetty"
+category = "web"
+name     = "Eclipse Jetty"
+patterns = ["jetty"]
 
-[[category]]
-id = "runtime"
+[[products]]
+id       = "wildfly"
+category = "web"
+name     = "WildFly"
+patterns = ["wildfly"]
+
+[[products]]
+id       = "jboss"
+category = "web"
+name     = "JBoss"
+patterns = ["jboss"]
+
+[[products]]
+id       = "weblogic"
+category = "web"
+name     = "Oracle WebLogic"
+patterns = ["weblogic"]
+
+[[products]]
+id       = "websphere"
+category = "web"
+name     = "IBM WebSphere"
+patterns = ["websphere"]
+
+[[products]]
+id       = "glassfish"
+category = "web"
+name     = "GlassFish"
+patterns = ["glassfish"]
+
+[[products]]
+id       = "haproxy"
+category = "web"
+name     = "HAProxy"
+patterns = ["haproxy"]
+
+[[products]]
+id       = "traefik"
+category = "web"
+name     = "Traefik"
+patterns = ["traefik"]
+
+[[products]]
+id       = "caddy"
+category = "web"
+name     = "Caddy"
+patterns = ["caddy"]
+
+[[products]]
+id       = "envoy"
+category = "web"
+name     = "Envoy"
+patterns = ["envoy"]
+
+[[products]]
+id       = "varnish"
+category = "web"
+name     = "Varnish"
+patterns = ["varnish"]
+
+[[products]]
+id       = "lighttpd"
+category = "web"
+name     = "Lighttpd"
+patterns = ["lighttpd"]
+
+[[products]]
+id       = "openresty"
+category = "web"
+name     = "OpenResty"
+patterns = ["openresty"]
+
+[[products]]
+id       = "tongweb"
+category = "web"
+name     = "东方通 TongWeb"
+patterns = ["tongweb", "tongtech", "东方通"]
+
+[[products]]
+id       = "bes"
+category = "web"
+name     = "宝兰德 BES"
+patterns = ["宝兰德"]
+
+[[products]]
+id       = "inforsuite"
+category = "web"
+name     = "中创 InforSuite"
+patterns = ["inforsuite", "中创"]
+
+# ── messaging（消息队列 / 协调服务）──────────
+
+
+[[products]]
+id       = "kafka"
+category = "messaging"
+name     = "Apache Kafka"
+patterns = ["kafka"]
+
+[[products]]
+id       = "rabbitmq"
+category = "messaging"
+name     = "RabbitMQ"
+patterns = ["rabbitmq"]
+
+[[products]]
+id       = "activemq"
+category = "messaging"
+name     = "Apache ActiveMQ"
+patterns = ["activemq"]
+
+[[products]]
+id       = "zookeeper"
+category = "messaging"
+name     = "Apache ZooKeeper"
+patterns = ["zookeeper"]
+
+[[products]]
+id       = "nacos"
+category = "messaging"
+name     = "Nacos"
+patterns = ["nacos"]
+
+[[products]]
+id       = "rocketmq"
+category = "messaging"
+name     = "Apache RocketMQ"
+patterns = ["rocketmq"]
+
+[[products]]
+id       = "pulsar"
+category = "messaging"
+name     = "Apache Pulsar"
+patterns = ["pulsar"]
+
+[[products]]
+id       = "emqx"
+category = "messaging"
+name     = "EMQX"
+patterns = ["emqx"]
+
+[[products]]
+id       = "mosquitto"
+category = "messaging"
+name     = "Eclipse Mosquitto"
+patterns = ["mosquitto"]
+
+[[products]]
+id       = "consul"
+category = "messaging"
+name     = "HashiCorp Consul"
+patterns = ["consul"]
+
+[[products]]
+id       = "etcd"
+category = "messaging"
+name     = "etcd"
+patterns = ["etcd"]
+
+# ── runtime（运行时）──────────
+
+
+[[products]]
+id       = "openjdk"
+category = "runtime"
+name     = "OpenJDK / Java"
 patterns = [
   "jdk",
   "jre",
@@ -161,171 +428,566 @@ patterns = [
   "openjdk",
   "temurin",
   "adoptium",
-  "python",
-  "node.js",
-  "nodejs",
-  "dotnet",
-  "net runtime",
-  "net core",
-  "net sdk",
-  "php",
-  "ruby",
-  "erlang",
-  "golang",
-  # Windows 常见运行时的可执行名（node.exe / javaw.exe 不被上面的词元命中：node ≠ nodejs、java ≠ javaw）。
-  "python.exe",
-  "node.exe",
   "javaw.exe",
 ]
 
-[[category]]
-id = "monitoring"
-patterns = [
-  "telegraf",
-  "filebeat",
-  "metricbeat",
-  "heartbeat",
-  "winlogbeat",
-  "fluent-bit",
-  "fluentd",
-  "logstash",
-  "prometheus",
-  "grafana",
-  "zabbix",
-  "datadog",
-  "splunk",
-  "elastic agent",
-  "new relic",
-  "nagios",
-  "collectd",
-  "victoriametrics",
-  "opentelemetry",
-  "kibana",
-  "splunkd.exe",
-]
+[[products]]
+id       = "python"
+category = "runtime"
+name     = "Python"
+patterns = ["python", "python.exe"]
 
-[[category]]
-id = "security"
-patterns = [
-  "defender",
-  "crowdstrike",
-  "sentinelone",
-  "symantec",
-  "mcafee",
-  "eset",
-  "kaspersky",
-  "trend micro",
-  "sophos",
-  "bitdefender",
-  "cortex xdr",
-  "qianxin",
-  "venustech",
-  "topsec",
-  "sangfor",
-  "nsfocus",
-  "dbappsecurity",
-  "asiainfo",
-  "奇安信",
-  "启明星辰",
-  "天融信",
-  "深信服",
-  "绿盟",
-  "安恒",
-  "亚信",
-  "msmpeng.exe",
-]
+[[products]]
+id       = "nodejs"
+category = "runtime"
+name     = "Node.js"
+patterns = ["node.js", "nodejs", "node.exe"]
 
-[[category]]
-id = "remote_access"
-patterns = [
-  "openssh",
-  "openvpn",
-  "wireguard",
-  "tailscale",
-  "zerotier",
-  "anyconnect",
-  "globalprotect",
-  "sshd.exe",
-  "openvpnserv.exe",
-  "wireguardtunnel",
-]
+[[products]]
+id       = "dotnet"
+category = "runtime"
+name     = ".NET Runtime"
+patterns = ["dotnet", "net runtime", "net core", "net sdk"]
 
-[[category]]
-id = "virtualization"
-patterns = [
-  "docker",
-  "containerd",
-  "podman",
-  "vmware",
-  "hyper-v",
-  "virtualbox",
-  "qemu",
-  "dockerd.exe",
-]
+[[products]]
+id       = "php"
+category = "runtime"
+name     = "PHP"
+patterns = ["php"]
 
-[[category]]
-id = "backup"
-patterns = [
-  "veeam",
-  "commvault",
-  "acronis",
-  "backup exec",
-  "netbackup",
-  "bacula",
-]
+[[products]]
+id       = "ruby"
+category = "runtime"
+name     = "Ruby"
+patterns = ["ruby"]
 
-[[category]]
-id = "mail_collab"
-patterns = [
-  "exchange server",
-  "sharepoint",
-  "hmailserver",
-  "postfix",
-  "dovecot",
-  "exim",
-  "sendmail",
-  "coremail",
-  "eyou",
-  "亿邮",
-]
+[[products]]
+id       = "erlang"
+category = "runtime"
+name     = "Erlang"
+patterns = ["erlang"]
 
-[[category]]
-id = "directory"
+[[products]]
+id       = "golang"
+category = "runtime"
+name     = "Go"
+patterns = ["golang"]
+
+# ── monitoring（监控 / 采集器）──────────
+
+
+[[products]]
+id       = "telegraf"
+category = "monitoring"
+name     = "Telegraf"
+patterns = ["telegraf"]
+
+[[products]]
+id       = "filebeat"
+category = "monitoring"
+name     = "Filebeat"
+patterns = ["filebeat"]
+
+[[products]]
+id       = "metricbeat"
+category = "monitoring"
+name     = "Metricbeat"
+patterns = ["metricbeat"]
+
+[[products]]
+id       = "heartbeat"
+category = "monitoring"
+name     = "Heartbeat"
+patterns = ["heartbeat"]
+
+[[products]]
+id       = "winlogbeat"
+category = "monitoring"
+name     = "Winlogbeat"
+patterns = ["winlogbeat"]
+
+[[products]]
+id       = "fluent-bit"
+category = "monitoring"
+name     = "Fluent Bit"
+patterns = ["fluent-bit"]
+
+[[products]]
+id       = "fluentd"
+category = "monitoring"
+name     = "Fluentd"
+patterns = ["fluentd"]
+
+[[products]]
+id       = "logstash"
+category = "monitoring"
+name     = "Logstash"
+patterns = ["logstash"]
+
+[[products]]
+id       = "prometheus"
+category = "monitoring"
+name     = "Prometheus"
+patterns = ["prometheus"]
+
+[[products]]
+id       = "grafana"
+category = "monitoring"
+name     = "Grafana"
+patterns = ["grafana"]
+
+[[products]]
+id       = "zabbix"
+category = "monitoring"
+name     = "Zabbix"
+patterns = ["zabbix"]
+
+[[products]]
+id       = "datadog"
+category = "monitoring"
+name     = "Datadog Agent"
+patterns = ["datadog"]
+
+[[products]]
+id       = "splunk"
+category = "monitoring"
+name     = "Splunk"
+patterns = ["splunk", "splunkd.exe"]
+
+[[products]]
+id       = "elastic-agent"
+category = "monitoring"
+name     = "Elastic Agent"
+patterns = ["elastic agent"]
+
+[[products]]
+id       = "new-relic"
+category = "monitoring"
+name     = "New Relic Agent"
+patterns = ["new relic"]
+
+[[products]]
+id       = "nagios"
+category = "monitoring"
+name     = "Nagios"
+patterns = ["nagios"]
+
+[[products]]
+id       = "collectd"
+category = "monitoring"
+name     = "collectd"
+patterns = ["collectd"]
+
+[[products]]
+id       = "victoriametrics"
+category = "monitoring"
+name     = "VictoriaMetrics"
+patterns = ["victoriametrics"]
+
+[[products]]
+id       = "opentelemetry"
+category = "monitoring"
+name     = "OpenTelemetry"
+patterns = ["opentelemetry"]
+
+[[products]]
+id       = "kibana"
+category = "monitoring"
+name     = "Kibana"
+patterns = ["kibana"]
+
+# ── security（安全软件）──────────
+
+
+[[products]]
+id       = "defender"
+category = "security"
+name     = "Microsoft Defender"
+patterns = ["defender", "msmpeng.exe"]
+
+[[products]]
+id       = "crowdstrike"
+category = "security"
+name     = "CrowdStrike"
+patterns = ["crowdstrike"]
+
+[[products]]
+id       = "sentinelone"
+category = "security"
+name     = "SentinelOne"
+patterns = ["sentinelone"]
+
+[[products]]
+id       = "symantec"
+category = "security"
+name     = "Symantec"
+patterns = ["symantec"]
+
+[[products]]
+id       = "mcafee"
+category = "security"
+name     = "McAfee"
+patterns = ["mcafee"]
+
+[[products]]
+id       = "eset"
+category = "security"
+name     = "ESET"
+patterns = ["eset"]
+
+[[products]]
+id       = "kaspersky"
+category = "security"
+name     = "Kaspersky"
+patterns = ["kaspersky"]
+
+[[products]]
+id       = "trend-micro"
+category = "security"
+name     = "Trend Micro"
+patterns = ["trend micro"]
+
+[[products]]
+id       = "sophos"
+category = "security"
+name     = "Sophos"
+patterns = ["sophos"]
+
+[[products]]
+id       = "bitdefender"
+category = "security"
+name     = "Bitdefender"
+patterns = ["bitdefender"]
+
+[[products]]
+id       = "cortex-xdr"
+category = "security"
+name     = "Palo Alto Cortex XDR"
+patterns = ["cortex xdr"]
+
+[[products]]
+id       = "qianxin"
+category = "security"
+name     = "奇安信"
+patterns = ["qianxin", "奇安信"]
+
+[[products]]
+id       = "venustech"
+category = "security"
+name     = "启明星辰"
+patterns = ["venustech", "启明星辰"]
+
+[[products]]
+id       = "topsec"
+category = "security"
+name     = "天融信"
+patterns = ["topsec", "天融信"]
+
+[[products]]
+id       = "sangfor"
+category = "security"
+name     = "深信服"
+patterns = ["sangfor", "深信服"]
+
+[[products]]
+id       = "nsfocus"
+category = "security"
+name     = "绿盟"
+patterns = ["nsfocus", "绿盟"]
+
+[[products]]
+id       = "dbappsecurity"
+category = "security"
+name     = "安恒"
+patterns = ["dbappsecurity", "安恒"]
+
+[[products]]
+id       = "asiainfo"
+category = "security"
+name     = "亚信"
+patterns = ["asiainfo", "亚信"]
+
+# ── remote_access（远程访问）──────────
+
+
+[[products]]
+id       = "openssh"
+category = "remote_access"
+name     = "OpenSSH"
+patterns = ["openssh", "sshd.exe"]
+
+[[products]]
+id       = "openvpn"
+category = "remote_access"
+name     = "OpenVPN"
+patterns = ["openvpn", "openvpnserv.exe"]
+
+[[products]]
+id       = "wireguard"
+category = "remote_access"
+name     = "WireGuard"
+patterns = ["wireguard", "wireguardtunnel"]
+
+[[products]]
+id       = "tailscale"
+category = "remote_access"
+name     = "Tailscale"
+patterns = ["tailscale"]
+
+[[products]]
+id       = "zerotier"
+category = "remote_access"
+name     = "ZeroTier"
+patterns = ["zerotier"]
+
+[[products]]
+id       = "anyconnect"
+category = "remote_access"
+name     = "Cisco AnyConnect"
+patterns = ["anyconnect"]
+
+[[products]]
+id       = "globalprotect"
+category = "remote_access"
+name     = "Palo Alto GlobalProtect"
+patterns = ["globalprotect"]
+
+# ── virtualization（虚拟化 / 容器运行时）──────────
+
+
+[[products]]
+id       = "docker"
+category = "virtualization"
+name     = "Docker"
+patterns = ["docker", "dockerd.exe"]
+
+[[products]]
+id       = "containerd"
+category = "virtualization"
+name     = "containerd"
+patterns = ["containerd"]
+
+[[products]]
+id       = "podman"
+category = "virtualization"
+name     = "Podman"
+patterns = ["podman"]
+
+[[products]]
+id       = "vmware"
+category = "virtualization"
+name     = "VMware"
+patterns = ["vmware"]
+
+[[products]]
+id       = "hyper-v"
+category = "virtualization"
+name     = "Hyper-V"
+patterns = ["hyper-v"]
+
+[[products]]
+id       = "virtualbox"
+category = "virtualization"
+name     = "VirtualBox"
+patterns = ["virtualbox"]
+
+[[products]]
+id       = "qemu"
+category = "virtualization"
+name     = "QEMU"
+patterns = ["qemu"]
+
+# ── backup（备份软件）──────────
+
+
+[[products]]
+id       = "veeam"
+category = "backup"
+name     = "Veeam"
+patterns = ["veeam"]
+
+[[products]]
+id       = "commvault"
+category = "backup"
+name     = "Commvault"
+patterns = ["commvault"]
+
+[[products]]
+id       = "acronis"
+category = "backup"
+name     = "Acronis"
+patterns = ["acronis"]
+
+[[products]]
+id       = "backup-exec"
+category = "backup"
+name     = "Veritas Backup Exec"
+patterns = ["backup exec"]
+
+[[products]]
+id       = "netbackup"
+category = "backup"
+name     = "Veritas NetBackup"
+patterns = ["netbackup"]
+
+[[products]]
+id       = "bacula"
+category = "backup"
+name     = "Bacula"
+patterns = ["bacula"]
+
+# ── mail_collab（邮件 / 协同）──────────
+
+
+[[products]]
+id       = "exchange"
+category = "mail_collab"
+name     = "Microsoft Exchange Server"
+patterns = ["exchange server"]
+
+[[products]]
+id       = "sharepoint"
+category = "mail_collab"
+name     = "Microsoft SharePoint"
+patterns = ["sharepoint"]
+
+[[products]]
+id       = "hmailserver"
+category = "mail_collab"
+name     = "hMailServer"
+patterns = ["hmailserver"]
+
+[[products]]
+id       = "postfix"
+category = "mail_collab"
+name     = "Postfix"
+patterns = ["postfix"]
+
+[[products]]
+id       = "dovecot"
+category = "mail_collab"
+name     = "Dovecot"
+patterns = ["dovecot"]
+
+[[products]]
+id       = "exim"
+category = "mail_collab"
+name     = "Exim"
+patterns = ["exim"]
+
+[[products]]
+id       = "sendmail"
+category = "mail_collab"
+name     = "Sendmail"
+patterns = ["sendmail"]
+
+[[products]]
+id       = "coremail"
+category = "mail_collab"
+name     = "Coremail"
+patterns = ["coremail"]
+
+[[products]]
+id       = "eyou"
+category = "mail_collab"
+name     = "亿邮"
+patterns = ["eyou", "亿邮"]
+
+# ── directory（目录服务）──────────
+
+
+[[products]]
+id       = "active-directory"
+category = "directory"
+name     = "Active Directory"
 patterns = ["active directory", "domain services", "domain controller"]
 
-# 财务 / ERP / 商业管理软件（国产为主，也包含 SAP / Infor 这类在华部署的商用产品）。
-[[category]]
-id = "finance_erp"
-patterns = [
-  "kingdee",
-  "yonyou",
-  "ufida",
-  "inspur",
-  "digiwin",
-  "yuanguang",
-  "sap",
-  "infor",
-  "jd edwards",
-  "金蝶",
-  "用友",
-  "浪潮",
-  "远光",
-  "鼎捷",
-  "新中大",
-  "金算盘",
-]
+# ── finance_erp（财务 / ERP / 商业管理软件）──────────
 
-# 国内 OA / 协同办公服务端（跑在服务器上的办公系统）。
-[[category]]
-id = "office_oa"
-patterns = [
-  "weaver",
-  "seeyon",
-  "landray",
-  "tongda oa",
-  "泛微",
-  "致远",
-  "蓝凌",
-  "通达oa",
-  "通达办公",
-]
+
+[[products]]
+id       = "kingdee"
+category = "finance_erp"
+name     = "金蝶"
+patterns = ["kingdee", "金蝶"]
+
+[[products]]
+id       = "yonyou"
+category = "finance_erp"
+name     = "用友"
+patterns = ["yonyou", "ufida", "用友"]
+
+[[products]]
+id       = "inspur"
+category = "finance_erp"
+name     = "浪潮"
+patterns = ["inspur", "浪潮"]
+
+[[products]]
+id       = "digiwin"
+category = "finance_erp"
+name     = "鼎捷"
+patterns = ["digiwin", "鼎捷"]
+
+[[products]]
+id       = "yuanguang"
+category = "finance_erp"
+name     = "远光"
+patterns = ["yuanguang", "远光"]
+
+[[products]]
+id       = "sap"
+category = "finance_erp"
+name     = "SAP"
+patterns = ["sap"]
+
+[[products]]
+id       = "infor"
+category = "finance_erp"
+name     = "Infor"
+patterns = ["infor"]
+
+[[products]]
+id       = "jd-edwards"
+category = "finance_erp"
+name     = "JD Edwards"
+patterns = ["jd edwards"]
+
+[[products]]
+id       = "zhongda"
+category = "finance_erp"
+name     = "新中大"
+patterns = ["新中大"]
+
+[[products]]
+id       = "jsuanpan"
+category = "finance_erp"
+name     = "金算盘"
+patterns = ["金算盘"]
+
+# ── office_oa（OA / 协同办公服务端）──────────
+
+
+[[products]]
+id       = "weaver"
+category = "office_oa"
+name     = "泛微"
+patterns = ["weaver", "泛微"]
+
+[[products]]
+id       = "seeyon"
+category = "office_oa"
+name     = "致远"
+patterns = ["seeyon", "致远"]
+
+[[products]]
+id       = "landray"
+category = "office_oa"
+name     = "蓝凌"
+patterns = ["landray", "蓝凌"]
+
+[[products]]
+id       = "tongda-oa"
+category = "office_oa"
+name     = "通达 OA"
+patterns = ["tongda oa", "通达oa", "通达办公"]
